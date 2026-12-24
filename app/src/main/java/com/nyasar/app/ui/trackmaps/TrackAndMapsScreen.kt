@@ -317,6 +317,7 @@ private fun OfflineSummaryBanner(count: Int, previewNames: List<String>, onClick
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> Unit) {
     val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

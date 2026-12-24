@@ -38,6 +38,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +54,12 @@ import com.nyasar.app.ui.components.ZoomControls
 import com.nyasar.app.ui.components.pressScale
 import com.nyasar.app.ui.recording.RecordingViewModel
 import com.nyasar.app.ui.recording.RecoveryDialog
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarRadius
 import com.nyasar.app.ui.theme.NyasarSpacing
 import com.nyasar.app.ui.components.AnimatedAppear
+import com.nyasar.app.ui.components.AuthorAvatar
 import com.nyasar.app.ui.components.Stagger
 import kotlin.math.roundToInt
 
@@ -507,63 +511,110 @@ fun HomeScreen(
         }
 
         // --- Kartu rute yang diketuk di peta. Datanya berasal dari fetch yang
-        // sama dengan garisnya, jadi membuka kartu tidak memanggil server. ---
+        // sama dengan garisnya, jadi membuka kartu tidak memanggil server.
+        // Bentuknya mengikuti kartu feed Jelajah: kartu sudut 24dp, byline
+        // penerbit, nama rute, tag datar, lalu baris metrik. ---
         exploreDetail?.let { route ->
-            Surface(
-                modifier = Modifier
+            val difficulty = com.nyasar.app.data.supabase.BrowseRepository.DifficultyFilter
+                .fromWire(route.difficulty ?: "")
+            val trailShape = com.nyasar.app.data.supabase.BrowseRepository.TrailTypeFilter
+                .fromWire(route.trailType ?: "")
+            Column(
+                Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 84.dp)
-                    .fillMaxWidth(),
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(NyasarRadius.md),
-                shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow
+                    .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .background(LocalFeedCard.current)
             ) {
+                // Byline: avatar penerbit + nama + waktu terbit, lalu tombol tutup.
                 Row(
-                    Modifier.padding(start = NyasarSpacing.md, top = NyasarSpacing.md, bottom = NyasarSpacing.md, end = NyasarSpacing.xs),
+                    Modifier.padding(start = NyasarSpacing.lg, end = 10.dp, top = 14.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    AuthorAvatar(name = route.username ?: "")
+                    Spacer(Modifier.width(NyasarSpacing.md))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            route.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            route.username ?: stringResource(R.string.browse_unknown_author),
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        val gain = route.elevationGainM?.roundToInt()
-                        val difficulty = com.nyasar.app.data.supabase.BrowseRepository.DifficultyFilter
-                            .fromWire(route.difficulty ?: "")
-                        // Bentuk jalur ikut ditampilkan supaya kartu tetap berisi
-                        // saat rute belum punya elevasi/kesulitan: sebelumnya
-                        // kartu hanya berbunyi "4,3 km" dan terbaca seperti data
-                        // yang gagal dimuat, padahal kedua kolomnya memang null.
-                        val trailShape = com.nyasar.app.data.supabase.BrowseRepository.TrailTypeFilter
-                            .fromWire(route.trailType ?: "")
-                        val meta = listOfNotNull(
-                            "%.1f km".format(route.distanceMeters / 1000.0),
-                            gain?.let { "\u2191 $it m" },
-                            difficulty?.let { stringResource(it.labelRes) },
-                            trailShape?.let { stringResource(it.labelRes) }
-                        ).joinToString(" \u00b7 ")
-                        Text(
-                            meta,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Text(
+                            com.nyasar.app.ui.browse.feedTimestamp(route.createdAt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
                     }
-                    TextButton(onClick = { onOpenPublicRoute(route.id) }) {
-                        Text(stringResource(R.string.explore_open_detail))
-                    }
-                    IconButton(onClick = { viewModel.clearExploreSelection() }) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = { viewModel.clearExploreSelection() }),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = stringResource(R.string.explore_close_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
+                    }
+                }
+                Column(Modifier.padding(horizontal = NyasarSpacing.lg)) {
+                    Text(
+                        route.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val hasTags = difficulty != null || trailShape != null
+                    if (hasTags) {
+                        Spacer(Modifier.height(NyasarSpacing.sm))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            difficulty?.let { FlatTag(stringResource(it.labelRes)) }
+                            trailShape?.let { FlatTag(stringResource(it.labelRes)) }
+                        }
+                    }
+                    Spacer(Modifier.height(NyasarSpacing.sm))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
+                    ) {
+                        Text(
+                            "%.1f km".format(route.distanceMeters / 1000.0),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        route.elevationGainM?.let {
+                            Text(
+                                "+${it.roundToInt()} m",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        route.movingTimeMs?.takeIf { ms -> ms > 0 }?.let {
+                            Text(
+                                formatShortDuration(it),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { onOpenPublicRoute(route.id) }) {
+                        Text(stringResource(R.string.explore_open_detail))
                     }
                 }
             }
@@ -606,51 +657,56 @@ fun HomeScreen(
             )
         ) {
             val pillInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            Surface(
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .background(LocalFeedCard.current)
                     .pressScale(pillInteraction)
                     .clickable(
                         interactionSource = pillInteraction,
                         indication = null,
                         onClick = onResumeRecording
-                    ),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.lg),
-                shadowElevation = 2.dp
+                    )
             ) {
                 Row(
-                    Modifier.padding(16.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    Modifier.padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Live dot: pulses while recording, steady when
-                        // paused — small, but it's what makes the pill feel
-                        // alive (and communicates state without text).
+                    // Lingkaran ikon dengan titik rekam yang berdenyut saat
+                    // merekam — satu objek besar, sama seperti byline kartu.
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
                         RecordingPulseDot(
                             active = recordingUiState.status == RecordingStatus.RECORDING,
-                            color = MaterialTheme.colorScheme.primary
+                            color = com.nyasar.app.ui.theme.RecordAccent
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                if (recordingUiState.status == RecordingStatus.PAUSED) stringResource(R.string.recording_paused) else stringResource(R.string.recording_active),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                "%.2f km".format(recordingUiState.distanceMeters / 1000.0),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (recordingUiState.status == RecordingStatus.PAUSED) stringResource(R.string.recording_paused) else stringResource(R.string.recording_active),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "%.2f km".format(recordingUiState.distanceMeters / 1000.0),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Text(
                         stringResource(R.string.continue_recording),
                         color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
@@ -824,7 +880,9 @@ private fun RoutesBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Kanvas redup seperti tab Library: kartu rute duduk di atasnya.
+        containerColor = LocalFeedCanvas.current
     ) {
         Column(
             Modifier
@@ -832,7 +890,6 @@ private fun RoutesBottomSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp)
         ) {
             // Judul sheet: sebelumnya sheet langsung terbuka dengan kotak input
             // lalu deretan baris, tanpa apa pun yang menjawab "ini daftar
@@ -843,35 +900,32 @@ private fun RoutesBottomSheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
+                modifier = Modifier.padding(start = 16.dp, bottom = 12.dp)
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Kolom pencarian bergaya pill di atas surface lembut: input
-                // ber-outline tebal adalah satu-satunya kontrol di sheet ini
-                // yang belum mengikuti bahasa desain layar lain (field di
-                // header Library/History juga sudah begini bentuknya).
+            Row(
+                Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Kolom pencarian: isian lembut tanpa outline, sama dengan
+                // kolom cari di tab Library.
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text(stringResource(R.string.route_search_hint)) },
+                    placeholder = { Text(stringResource(R.string.route_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(NyasarRadius.pill),
+                    shape = RoundedCornerShape(NyasarRadius.md),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
                     )
                 )
                 Spacer(Modifier.width(NyasarSpacing.sm))
                 // Import GPX access -- spec Section 14: "Home Map harus tetap
                 // menyediakan cara [Import GPX]". Same picker/parser as before.
-                // Surface + IconButton (bukan FilledTonalIconButton) supaya
-                // radius-nya bisa memakai token yang sama dengan field di
-                // sebelahnya tanpa bergantung pada parameter `shape` bawaan
-                // komponen ikon M3.
                 Surface(
                     shape = RoundedCornerShape(NyasarRadius.md),
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -886,7 +940,6 @@ private fun RoutesBottomSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(NyasarSpacing.md))
 
             if (filtered.isEmpty()) {
                 EmptyState(
@@ -905,7 +958,8 @@ private fun RoutesBottomSheet(
             } else {
                 LazyColumn(
                     Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(NyasarSpacing.sm)
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     itemsIndexed(filtered, key = { _, route -> route.id }) { index, route ->
                         // Entrance bertahap yang sama dengan kartu History,
@@ -952,48 +1006,40 @@ private fun RouteRow(
     onDeleteClick: () -> Unit
 ) {
     val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shareInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val deleteInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Satu baris meta, dipisah titik tengah — bukan tiga potongan dengan strip
-    // seperti sebelumnya, yang terbaca sebagai kalimat acak di baris sempit.
-    val distanceText = "%.1f km".format(route.distanceMeters / 1000.0)
-    val gainText = route.elevationGainM?.roundToInt()?.let { "↑$it m" }
-    val waypointText = stringResource(R.string.waypoints, route.waypointCount)
-    val meta = listOfNotNull(distanceText, gainText, waypointText).joinToString(" · ")
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val importedDate = java.text.SimpleDateFormat("d MMM yyyy", locale).format(java.util.Date(route.importedAtEpochMs))
 
-    // Kartu, bukan ListItem: tile ikon rounded-square + judul + meta adalah
-    // anatomi yang sama dengan kartu aktivitas di History, jadi membuka
-    // pustaka rute dari Home terasa sebagai layar yang sama, bukan dialog
-    // Material generik.
-    Surface(
-        shape = RoundedCornerShape(NyasarRadius.md),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
+    // Kartu di atas kanvas redup, sama seperti kartu di tab Library: sudut
+    // 24dp, byline lingkaran ikon + nama + tanggal impor, tag datar, dan
+    // baris metrik jarak/elevasi.
+    Column(
+        Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .background(LocalFeedCard.current)
             .pressScale(rowInteraction)
             .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick)
     ) {
         Row(
-            Modifier.padding(
-                start = NyasarSpacing.md,
-                end = NyasarSpacing.xs,
-                top = NyasarSpacing.md,
-                bottom = NyasarSpacing.md
-            ),
+            Modifier.padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(NyasarRadius.sm),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(40.dp)
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.Hiking,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Icon(
+                    Icons.Default.Hiking,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
             }
             Spacer(Modifier.width(NyasarSpacing.md))
             Column(Modifier.weight(1f)) {
@@ -1005,16 +1051,25 @@ private fun RouteRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
-                    meta,
+                    importedDate,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
             }
-            IconButton(onClick = { shareRouteFile(context, route) }) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .pressScale(shareInteraction)
+                    .clickable(
+                        interactionSource = shareInteraction,
+                        indication = null,
+                        onClick = { shareRouteFile(context, route) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.Default.Share,
                     contentDescription = stringResource(R.string.share_gpx_cd),
@@ -1022,7 +1077,18 @@ private fun RouteRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(onClick = onDeleteClick) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .pressScale(deleteInteraction)
+                    .clickable(
+                        interactionSource = deleteInteraction,
+                        indication = null,
+                        onClick = onDeleteClick
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = stringResource(R.string.delete_route_cd),
@@ -1031,7 +1097,59 @@ private fun RouteRow(
                 )
             }
         }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)) {
+            FlatTag(stringResource(R.string.waypoints, route.waypointCount))
+            Spacer(Modifier.height(NyasarSpacing.sm))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
+            ) {
+                Text(
+                    "%.1f km".format(route.distanceMeters / 1000.0),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                route.elevationGainM?.let {
+                    Text(
+                        "+${it.roundToInt()} m",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
+}
+
+/** Label datar: tinggi 24dp, sudut 6dp, tanpa bingkai — sama dengan tag di
+ *  kartu Jelajah dan Library. */
+@Composable
+private fun FlatTag(text: String) {
+    Box(
+        Modifier
+            .height(24.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+private fun formatShortDuration(ms: Long): String {
+    val totalMin = ms / 60_000
+    val h = totalMin / 60
+    val m = totalMin % 60
+    return if (h > 0) "${h}h ${m}m" else "${m}m"
 }
 
 /** Route Library "Export/Share" action (spec section 15). File already

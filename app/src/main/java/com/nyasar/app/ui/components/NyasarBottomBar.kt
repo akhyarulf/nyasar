@@ -153,7 +153,7 @@ fun NyasarBottomBar(currentRoute: String?, onTabSelected: (String) -> Unit, modi
                     )
                     val tint by animateColorAsState(
                         targetValue = when {
-                            isRecord, isSelected -> RecordAccent
+                            isRecord || isSelected -> RecordAccent
                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         label = "tabTint"

@@ -14,22 +14,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.NearMe
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Navigation
+import androidx.compose.material.icons.outlined.NearMe
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.ui.res.stringResource
 import com.nyasar.app.R
 import com.nyasar.app.ui.waypoint.WaypointCrosshairScreen
@@ -308,7 +308,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Default.Search,
+                    Icons.Outlined.Search,
                     contentDescription = stringResource(R.string.search_route),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -337,7 +337,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MapFilterChip(
-                icon = Icons.Default.Explore,
+                icon = Icons.Outlined.Explore,
                 label = stringResource(R.string.explore_map_cd),
                 selected = exploreEnabled,
                 onClick = {
@@ -352,7 +352,7 @@ fun HomeScreen(
                 }
             )
             MapFilterChip(
-                icon = Icons.AutoMirrored.Filled.List,
+                icon = Icons.AutoMirrored.Outlined.List,
                 label = stringResource(R.string.library),
                 onClick = { showRoutesSheet = true }
             )
@@ -484,20 +484,20 @@ fun HomeScreen(
             // di baris atas peta, sebaris dengan kolom cari.
             com.nyasar.app.ui.components.MapControlCluster {
                 com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Default.Layers,
+                    icon = Icons.Outlined.Layers,
                     contentDescription = stringResource(R.string.map_layer_cd),
                     onClick = { showBasemapSheet = true }
                 )
                 com.nyasar.app.ui.components.MapControlDivider()
                 com.nyasar.app.ui.components.MapControlItem(
-                    icon = if (rotateWithHeading) Icons.Default.Navigation else Icons.Default.MyLocation,
+                    icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
                     contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
                     tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     onClick = { viewModel.centerOnLocation() }
                 )
                 com.nyasar.app.ui.components.MapControlDivider()
                 com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Default.Edit,
+                    icon = Icons.Outlined.Edit,
                     contentDescription = stringResource(R.string.draw_route_cd),
                     onClick = onOpenDrawRoute
                 )
@@ -505,7 +505,7 @@ fun HomeScreen(
                 // v7: crosshair waypoint picker — Home context = independent
                 // pin (no route/activity to link to from here).
                 com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Default.Place,
+                    icon = Icons.Outlined.Place,
                     contentDescription = stringResource(R.string.add_waypoint_cd),
                     onClick = { showCrosshair = true }
                 )
@@ -611,7 +611,7 @@ fun HomeScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.explore_close_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
@@ -715,7 +715,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.Hiking,
+                        Icons.Outlined.Hiking,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
@@ -1026,7 +1026,7 @@ private fun RoutesBottomSheet(
                     onValueChange = onSearchQueryChange,
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(stringResource(R.string.route_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(NyasarRadius.md),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1046,7 +1046,7 @@ private fun RoutesBottomSheet(
                 ) {
                     IconButton(onClick = onImportClick) {
                         Icon(
-                            Icons.Default.Add,
+                            Icons.Outlined.Add,
                             contentDescription = stringResource(R.string.import_gpx),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -1056,7 +1056,7 @@ private fun RoutesBottomSheet(
 
             if (filtered.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Default.Hiking,
+                    icon = Icons.Outlined.Hiking,
                     title = if (routes.isEmpty()) stringResource(R.string.empty_routes_title)
                     else stringResource(R.string.empty_search_title),
                     description = if (routes.isEmpty()) stringResource(R.string.empty_routes_desc)
@@ -1148,7 +1148,7 @@ private fun RouteRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Hiking,
+                    Icons.Outlined.Hiking,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
@@ -1184,7 +1184,7 @@ private fun RouteRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Share,
+                    Icons.Outlined.Share,
                     contentDescription = stringResource(R.string.share_gpx_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -1203,7 +1203,7 @@ private fun RouteRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Delete,
+                    Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.delete_route_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)

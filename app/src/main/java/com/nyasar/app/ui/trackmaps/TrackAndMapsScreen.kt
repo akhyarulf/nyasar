@@ -10,12 +10,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,7 +82,7 @@ fun TrackAndMapsScreen(
             title = stringResource(R.string.library),
             actions = {
                 TabHeaderAction(
-                    icon = Icons.Default.Search,
+                    icon = Icons.Outlined.Search,
                     contentDescription = stringResource(R.string.search_track_cd),
                     onClick = { searchExpanded = !searchExpanded }
                 )
@@ -100,7 +100,7 @@ fun TrackAndMapsScreen(
                 onClick = { pickGpx.launch("*/*") },
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.import_gpx))
             }
@@ -108,7 +108,7 @@ fun TrackAndMapsScreen(
                 onClick = onOpenDrawRoute,
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.draw_route))
             }
@@ -129,7 +129,7 @@ fun TrackAndMapsScreen(
                 onValueChange = viewModel::setSearchQuery,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 placeholder = { Text(stringResource(R.string.search_track_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(NyasarRadius.md),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -186,14 +186,14 @@ fun TrackAndMapsScreen(
                     item {
                         if (state.searchQuery.isNotBlank()) {
                             EmptyState(
-                                icon = Icons.Default.Search,
+                                icon = Icons.Outlined.Search,
                                 title = stringResource(R.string.empty_search_title),
                                 description = stringResource(R.string.empty_search_desc),
                                 modifier = Modifier.padding(vertical = 24.dp)
                             )
                         } else {
                             EmptyState(
-                                icon = Icons.Default.Hiking,
+                                icon = Icons.Outlined.Hiking,
                                 title = stringResource(R.string.empty_tracks_title),
                                 description = stringResource(R.string.empty_tracks_desc),
                                 modifier = Modifier.padding(vertical = 16.dp),
@@ -279,7 +279,7 @@ private fun OfflineSummaryBanner(count: Int, previewNames: List<String>, onClick
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Map,
+                    Icons.Outlined.Map,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
@@ -353,7 +353,7 @@ private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> 
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Hiking,
+                    Icons.Outlined.Hiking,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(22.dp)
@@ -386,7 +386,7 @@ private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> 
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.Delete,
+                    Icons.Outlined.Delete,
                     contentDescription = stringResource(R.string.delete_route_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(21.dp)

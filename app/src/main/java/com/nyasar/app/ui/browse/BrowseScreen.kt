@@ -24,20 +24,20 @@ import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,7 +48,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.outlined.MyLocation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -209,7 +209,7 @@ fun BrowseScreen(
                         }
                     }) {
                         Icon(
-                            Icons.Default.Search,
+                            Icons.Outlined.Search,
                             contentDescription = stringResource(R.string.browse_search),
                             tint = if (searchOpen || query.isNotEmpty())
                                        MaterialTheme.colorScheme.primary
@@ -218,7 +218,7 @@ fun BrowseScreen(
                     }
                     IconButton(onClick = { showSortSheet = true }) {
                         Icon(
-                            Icons.Default.SwapVert,
+                            Icons.Outlined.SwapVert,
                             contentDescription = stringResource(R.string.browse_sort_cd),
                             // Same rule as the filter glyph: green means
                             // "not the default state", so an active sort
@@ -239,7 +239,7 @@ fun BrowseScreen(
                             }
                         ) {
                             Icon(
-                                Icons.Default.Tune,
+                                Icons.Outlined.Tune,
                                 contentDescription = stringResource(R.string.history_filter_button),
                                 tint = if (activeFilters > 0) MaterialTheme.colorScheme.primary
                                        else MaterialTheme.colorScheme.onSurface
@@ -259,14 +259,14 @@ fun BrowseScreen(
                     value = query,
                     onValueChange = viewModel::onQueryChanged,
                     placeholder = { Text(stringResource(R.string.browse_search_hint), maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = {
                             viewModel.onQueryChanged("")
                             searchOpen = false
                         }) {
                             Icon(
-                                Icons.Default.Close,
+                                Icons.Outlined.Close,
                                 contentDescription = stringResource(R.string.browse_clear_search)
                             )
                         }
@@ -344,7 +344,7 @@ fun BrowseScreen(
                 is BrowseViewModel.BrowseState.Loaded -> {
                     if (s.routes.isEmpty()) {
                         EmptyState(
-                            icon = Icons.Default.Explore,
+                            icon = Icons.Outlined.Explore,
                             title = stringResource(
                                 if (s.fromSearch) R.string.browse_empty_search else R.string.browse_empty_all
                             ),
@@ -518,7 +518,7 @@ private fun BrowseNarrowingStrip(
             NarrowingChip(
                 text = stringResource(R.string.browse_near_me),
                 selected = nearMeEnabled,
-                icon = Icons.Default.MyLocation,
+                icon = Icons.Outlined.MyLocation,
                 onClick = onToggleNearMe
             )
             if (activeFilters > 0) {
@@ -927,7 +927,7 @@ internal fun PublicRouteCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FeedActionSlot(
-                    icon = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    icon = if (liked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                     contentDescription = stringResource(if (liked) R.string.browse_liked else R.string.browse_like),
                     onClick = {
                         if (SupabaseClientProvider.client.auth.currentSessionOrNull() != null) {
@@ -953,7 +953,7 @@ internal fun PublicRouteCard(
                 // "respons", bagikan berdiri sendiri sebagai "sebarkan".
                 Spacer(Modifier.weight(1f))
                 FeedActionSlot(
-                    icon = Icons.Default.Share,
+                    icon = Icons.Outlined.Share,
                     contentDescription = stringResource(R.string.browse_share_route),
                     onClick = onShare
                 )
@@ -1040,7 +1040,7 @@ private fun SaveBadge(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+            if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
             contentDescription = stringResource(if (saved) R.string.browse_saved else R.string.browse_save),
             modifier = Modifier.size(21.dp),
             tint = glyph

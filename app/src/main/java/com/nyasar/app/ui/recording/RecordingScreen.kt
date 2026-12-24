@@ -17,23 +17,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BatteryAlert
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocationOff
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloseFullscreen
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BatteryAlert
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Navigation
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.outlined.LocationSearching
 import androidx.compose.material3.*
@@ -1215,7 +1215,7 @@ fun RecordingScreen(
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Default.Close,
+                    Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.exit),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(24.dp)
@@ -1287,7 +1287,7 @@ fun RecordingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.BatteryAlert,
+                            Icons.Outlined.BatteryAlert,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(18.dp)
@@ -1395,7 +1395,7 @@ fun RecordingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Warning,
+                            Icons.Outlined.Warning,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(18.dp)
@@ -1436,7 +1436,7 @@ fun RecordingScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.BatteryAlert,
+                            Icons.Outlined.BatteryAlert,
                             contentDescription = null,
                             tint = com.nyasar.app.ui.theme.WarningAmber,
                             modifier = Modifier.size(16.dp)
@@ -1488,7 +1488,7 @@ fun RecordingScreen(
                         modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp)
                     ) {
                         Icon(
-                            Icons.Default.LocationOff,
+                            Icons.Outlined.LocationOff,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(18.dp)
@@ -1546,7 +1546,7 @@ fun RecordingScreen(
                     Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                Icons.Default.LocationOff,
+                                Icons.Outlined.LocationOff,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(18.dp)
@@ -1647,7 +1647,7 @@ fun RecordingScreen(
                 .pressScale(optionsInteraction)
         ) {
             Icon(
-                Icons.Default.Settings,
+                Icons.Outlined.Settings,
                 contentDescription = stringResource(R.string.rec_options_cd),
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(14.dp)
@@ -1756,7 +1756,7 @@ fun RecordingScreen(
                     .pressScale(addWaypointInteraction)
             ) {
                 Icon(
-                    Icons.Default.Place,
+                    Icons.Outlined.Place,
                     contentDescription = stringResource(R.string.add_waypoint_cd),
                     tint = MaterialTheme.colorScheme.onSurface,
                     // padding 14dp = ikon tetap 24dp: yang bertambah hanya
@@ -1787,7 +1787,7 @@ fun RecordingScreen(
                     .pressScale(layersInteraction)
             ) {
                 Icon(
-                    Icons.Default.Layers,
+                    Icons.Outlined.Layers,
                     contentDescription = stringResource(R.string.map_layer_cd),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(14.dp)
@@ -1993,7 +1993,7 @@ fun RecordingScreen(
                         interactionSource = expandInteraction
                     ) {
                         Icon(
-                            Icons.Default.OpenInFull,
+                            Icons.Outlined.OpenInFull,
                             contentDescription = stringResource(R.string.expand_stats_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
@@ -2782,7 +2782,7 @@ private fun RecordingControls(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Route,
+                            Icons.Outlined.Route,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
@@ -2800,7 +2800,7 @@ private fun RecordingControls(
                         if (onClearRoute != null) {
                             IconButton(onClick = onClearRoute, modifier = Modifier.size(36.dp)) {
                                 Icon(
-                                    Icons.Default.Close,
+                                    Icons.Outlined.Close,
                                     contentDescription = stringResource(R.string.detach_route_cd),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
@@ -2860,7 +2860,7 @@ private fun RecordingControls(
                                 // netral membaca "belum dipilih, tap untuk
                                 // memilih" — labelnya tetap "Tidak
                                 // ditentukan" sampai user memilih jenis.
-                                if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED) Icons.Default.Add
+                                if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED) Icons.Outlined.Add
                                 else animatedSport.icon,
                                 contentDescription = stringResource(R.string.select_sport_cd),
                                 tint = MaterialTheme.colorScheme.primary,
@@ -2939,7 +2939,7 @@ private fun RecordingControls(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Route,
+                            Icons.Outlined.Route,
                             contentDescription = stringResource(R.string.pick_route_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(26.dp)
@@ -3102,7 +3102,7 @@ private fun RecordingStatsOverlay(
                             interactionSource = collapseInteraction
                         ) {
                             Icon(
-                                Icons.Default.CloseFullscreen,
+                                Icons.Outlined.CloseFullscreen,
                                 contentDescription = stringResource(R.string.collapse_stats_cd),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)

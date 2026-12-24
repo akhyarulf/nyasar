@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.settings
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -13,29 +14,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BatterySaver
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Password
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.ScreenLockPortrait
-import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Undo
-import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,8 +71,10 @@ fun SettingsScreen(
     // gear buttons): own Scaffold header with back arrow, then the shared
     // content — identical rows to the Profile tab's embedded Settings pane.
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -163,7 +166,7 @@ internal fun SettingsContent(
                 if (sessionState is com.nyasar.app.ui.auth.AuthViewModel.SessionState.SignedIn) {
                     SettingsSection(stringResource(R.string.backup_section)) {
                         SettingRow(
-                            icon = Icons.Default.CloudUpload,
+                            icon = Icons.Outlined.CloudUpload,
                             title = stringResource(R.string.backup_auto_title),
                             subtitle = stringResource(R.string.backup_auto_desc)
                         )
@@ -178,7 +181,7 @@ internal fun SettingsContent(
                 // decision the user can make once instead of per route.
                 SettingsSection(stringResource(R.string.publish_section)) {
                     OptionRow(
-                        icon = Icons.Default.Visibility,
+                        icon = Icons.Outlined.Visibility,
                         title = stringResource(R.string.default_visibility_title),
                         subtitle = stringResource(R.string.default_visibility_desc)
                     )
@@ -200,7 +203,7 @@ internal fun SettingsContent(
                 // pengguna yang memilih sendiri untuk mengaktifkannya.
                 SettingsSection(stringResource(R.string.nav_section)) {
                     SettingRow(
-                        icon = Icons.Default.Undo,
+                        icon = Icons.Outlined.Undo,
                         title = stringResource(R.string.backtrack_setting_title),
                         subtitle = stringResource(R.string.backtrack_setting_desc)
                     ) {
@@ -210,7 +213,7 @@ internal fun SettingsContent(
                         )
                     }
                     SettingRow(
-                        icon = Icons.Default.WbTwilight,
+                        icon = Icons.Outlined.WbTwilight,
                         title = stringResource(R.string.eta_sun_setting_title),
                         subtitle = stringResource(R.string.eta_sun_setting_desc),
                         divider = false
@@ -224,7 +227,7 @@ internal fun SettingsContent(
 
                 SettingsSection(stringResource(R.string.gps_section)) {
                     SettingRow(
-                        icon = Icons.Default.Map,
+                        icon = Icons.Outlined.Map,
                         iconTint = if (hasPermission) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         title = if (hasPermission) stringResource(R.string.gps_permission_active)
                         else stringResource(R.string.gps_permission_missing),
@@ -248,7 +251,7 @@ internal fun SettingsContent(
                         ActivityResultContracts.StartActivityForResult()
                     ) { _ -> /* user decided on the system sheet; PowerManager is re-read on next visit */ }
                     SettingRow(
-                        icon = Icons.Default.BatterySaver,
+                        icon = Icons.Outlined.BatterySaver,
                         iconTint = if (batteryIgnoring) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         title = stringResource(R.string.battery_optimization_title),
                         subtitle = if (batteryIgnoring) stringResource(R.string.ready_to_use)
@@ -305,7 +308,7 @@ internal fun SettingsContent(
                                     .isGranted(backgroundContext)
                         }
                         SettingRow(
-                            icon = Icons.Default.MyLocation,
+                            icon = Icons.Outlined.MyLocation,
                             iconTint = if (backgroundGranted) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.error,
                             title = stringResource(R.string.background_location_title),
@@ -323,13 +326,13 @@ internal fun SettingsContent(
 
                 SettingsSection(stringResource(R.string.offline_section)) {
                     SettingRow(
-                        icon = Icons.Default.Map,
+                        icon = Icons.Outlined.Map,
                         title = stringResource(R.string.offline_maps_setting),
                         subtitle = stringResource(R.string.offline_maps_desc),
                         onClick = onOpenOfflineMaps,
                         trailing = {
                             Icon(
-                                Icons.Default.ChevronRight,
+                                Icons.Outlined.ChevronRight,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -341,7 +344,7 @@ internal fun SettingsContent(
                     // main map. Same DataStore flag the picker sheet's
                     // "Area Offline" tile drives.
                     SettingRow(
-                        icon = Icons.Default.Radio,
+                        icon = Icons.Outlined.Radio,
                         title = stringResource(R.string.offline_overlay_title),
                         subtitle = stringResource(R.string.offline_overlay_desc)
                     ) {
@@ -354,7 +357,7 @@ internal fun SettingsContent(
 
                 SettingsSection(stringResource(R.string.recording_section)) {
                     SettingRow(
-                        icon = Icons.Default.ScreenLockPortrait,
+                        icon = Icons.Outlined.ScreenLockPortrait,
                         title = stringResource(R.string.keep_screen_on),
                         subtitle = stringResource(R.string.keep_screen_desc)
                     ) {
@@ -364,7 +367,7 @@ internal fun SettingsContent(
                         )
                     }
                     SettingRow(
-                        icon = Icons.Default.DirectionsWalk,
+                        icon = Icons.Outlined.DirectionsWalk,
                         title = stringResource(R.string.auto_pause),
                         subtitle = stringResource(R.string.auto_pause_desc)
                     ) {
@@ -377,7 +380,7 @@ internal fun SettingsContent(
                     // the map) exposes — one DataStore preference each, so a
                     // flip on either surface is visible on the other.
                     SettingRow(
-                        icon = Icons.Default.Route,
+                        icon = Icons.Outlined.Route,
                         title = stringResource(R.string.rec_options_off_route),
                         subtitle = stringResource(R.string.rec_options_off_route_desc),
                         // The footnote below belongs to THIS row — a hairline
@@ -402,7 +405,7 @@ internal fun SettingsContent(
 
                 SettingsSection(stringResource(R.string.units_section)) {
                     OptionRow(
-                        icon = Icons.Default.Straighten,
+                        icon = Icons.Outlined.Straighten,
                         title = stringResource(R.string.speed_unit),
                         subtitle = stringResource(R.string.speed_unit_desc)
                     )
@@ -423,7 +426,7 @@ internal fun SettingsContent(
                     // list (same anatomy as Speed Unit) — user feedback that
                     // the card read as a tall, unexplained stack.
                     OptionRow(
-                        icon = Icons.Default.Palette,
+                        icon = Icons.Outlined.Palette,
                         title = stringResource(R.string.appearance),
                         subtitle = stringResource(R.string.appearance_desc)
                     )
@@ -442,7 +445,7 @@ internal fun SettingsContent(
 
                 SettingsSection(stringResource(R.string.language)) {
                     OptionRow(
-                        icon = Icons.Default.Translate,
+                        icon = Icons.Outlined.Translate,
                         title = stringResource(R.string.language),
                         subtitle = stringResource(R.string.language_desc)
                     )
@@ -463,7 +466,7 @@ internal fun SettingsContent(
                     var cacheSize by remember { mutableStateOf<Long?>(null) }
                     LaunchedEffect(storage.cacheBytes) { cacheSize = storage.cacheBytes }
                     SettingRow(
-                        icon = Icons.Default.CleaningServices,
+                        icon = Icons.Outlined.CleaningServices,
                         title = stringResource(R.string.cache),
                         subtitle = cacheSize?.let { formatStorageBytes(it) } ?: stringResource(R.string.calculating),
                         divider = false,
@@ -499,21 +502,21 @@ internal fun SettingsContent(
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
                     )
-                    StorageBreakdownRow(Icons.Default.Map, stringResource(R.string.storage_routes), formatStorageBytes(storage.routeBytes), storage.routeCount)
-                    StorageBreakdownRow(Icons.Default.DirectionsWalk, stringResource(R.string.storage_activities), formatStorageBytes(storage.activityBytes), storage.activityCount)
-                    StorageBreakdownRow(Icons.Default.Radio, stringResource(R.string.storage_waypoints), null, storage.waypointCount)
-                    StorageBreakdownRow(Icons.Default.CloudUpload, stringResource(R.string.storage_pending), null, storage.pendingCount)
-                    StorageBreakdownRow(Icons.Default.Map, stringResource(R.string.storage_offline_maps), formatStorageBytes(storage.offlineBytes), null)
-                    StorageBreakdownRow(Icons.Default.Map, stringResource(R.string.storage_database), formatStorageBytes(storage.databaseBytes), null)
-                    StorageBreakdownRow(Icons.Default.CleaningServices, stringResource(R.string.storage_files), formatStorageBytes(storage.filesBytes), null)
+                    StorageBreakdownRow(Icons.Outlined.Map, stringResource(R.string.storage_routes), formatStorageBytes(storage.routeBytes), storage.routeCount)
+                    StorageBreakdownRow(Icons.Outlined.DirectionsWalk, stringResource(R.string.storage_activities), formatStorageBytes(storage.activityBytes), storage.activityCount)
+                    StorageBreakdownRow(Icons.Outlined.Radio, stringResource(R.string.storage_waypoints), null, storage.waypointCount)
+                    StorageBreakdownRow(Icons.Outlined.CloudUpload, stringResource(R.string.storage_pending), null, storage.pendingCount)
+                    StorageBreakdownRow(Icons.Outlined.Map, stringResource(R.string.storage_offline_maps), formatStorageBytes(storage.offlineBytes), null)
+                    StorageBreakdownRow(Icons.Outlined.Map, stringResource(R.string.storage_database), formatStorageBytes(storage.databaseBytes), null)
+                    StorageBreakdownRow(Icons.Outlined.CleaningServices, stringResource(R.string.storage_files), formatStorageBytes(storage.filesBytes), null)
                     SettingRow(
-                        icon = Icons.Default.CleaningServices,
+                        icon = Icons.Outlined.CleaningServices,
                         title = stringResource(R.string.storage_clear_maps_desc),
                         subtitle = formatStorageBytes(storage.offlineBytes),
                         trailing = { TextButton(onClick = { showClearMapsDialog = true }, enabled = !storageBusy && storage.offlineBytes > 0) { Text(stringResource(R.string.clear_cache)) } }
                     )
                     SettingRow(
-                        icon = Icons.Default.Delete,
+                        icon = Icons.Outlined.Delete,
                         iconTint = MaterialTheme.colorScheme.error,
                         title = stringResource(R.string.storage_clear_all),
                         subtitle = stringResource(R.string.storage_clear_all_desc),
@@ -537,7 +540,7 @@ internal fun SettingsContent(
                 val helpContext = LocalContext.current
                 SettingsSection(stringResource(R.string.help_legal_section)) {
                     SettingRow(
-                        icon = Icons.Default.AlternateEmail,
+                        icon = Icons.Outlined.AlternateEmail,
                         title = stringResource(R.string.help_feedback_title),
                         subtitle = stringResource(R.string.help_feedback_desc),
                         onClick = {
@@ -552,7 +555,7 @@ internal fun SettingsContent(
                         }
                     )
                     SettingRow(
-                        icon = Icons.Default.Info,
+                        icon = Icons.Outlined.Info,
                         title = stringResource(R.string.help_legal_title),
                         subtitle = stringResource(R.string.help_legal_desc),
                         onClick = onOpenLegal,
@@ -583,7 +586,7 @@ internal fun SettingsContent(
                 SettingsSection(stringResource(R.string.about_section)) {
                     if (updateBadge != null) {
                         SettingRow(
-                            icon = Icons.Default.SystemUpdate,
+                            icon = Icons.Outlined.SystemUpdate,
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.update_badge_title, updateBadge.latestVersion),
                             subtitle = stringResource(
@@ -602,12 +605,12 @@ internal fun SettingsContent(
                         )
                     }
                     SettingRow(
-                        icon = Icons.Default.Info,
+                        icon = Icons.Outlined.Info,
                         title = stringResource(R.string.about),
                         subtitle = stringResource(R.string.version, com.nyasar.app.BuildConfig.VERSION_NAME)
                     )
                     SettingRow(
-                        icon = Icons.Default.ContentCopy,
+                        icon = Icons.Outlined.ContentCopy,
                         title = stringResource(R.string.copy_debug_info),
                         subtitle = stringResource(R.string.copy_debug_info_desc),
                         onClick = {
@@ -881,17 +884,17 @@ internal fun AccountManageSheet(
             when (mode) {
                 "menu" -> {
                     AccountActionRow(
-                        icon = Icons.Default.Password,
+                        icon = Icons.Outlined.Password,
                         title = stringResource(R.string.account_manage_password),
                         subtitle = stringResource(R.string.account_manage_password_desc)
                     ) { mode = "password" }
                     AccountActionRow(
-                        icon = Icons.Default.AlternateEmail,
+                        icon = Icons.Outlined.AlternateEmail,
                         title = stringResource(R.string.account_manage_email),
                         subtitle = stringResource(R.string.account_manage_email_desc)
                     ) { mode = "email" }
                     AccountActionRow(
-                        icon = Icons.Default.Delete,
+                        icon = Icons.Outlined.Delete,
                         title = stringResource(R.string.account_manage_delete),
                         subtitle = stringResource(R.string.account_manage_delete_desc),
                         destructive = true
@@ -1129,7 +1132,7 @@ internal fun AccountPasswordField(
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
-                    if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = null
                 )
             }

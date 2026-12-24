@@ -10,21 +10,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.filled.Landscape
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Landscape
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Navigation
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -282,7 +282,7 @@ fun RoutePreviewScreen(
                     // gives every action a label instead of a bare icon.
                     IconButton(onClick = { showMoreMenu = true }) {
                         Icon(
-                            Icons.Default.MoreVert,
+                            Icons.Outlined.MoreVert,
                             contentDescription = stringResource(R.string.route_detail_more),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -294,7 +294,7 @@ fun RoutePreviewScreen(
                 ) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.edit_route)) },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                         onClick = {
                             showMoreMenu = false
                             showEditForm = true
@@ -303,7 +303,7 @@ fun RoutePreviewScreen(
                     if (state.publishStatus == PublishStatus.NOT_PUBLISHED) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.publish_title)) },
-                            leadingIcon = { Icon(Icons.Default.CloudUpload, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null) },
                             onClick = {
                                 showMoreMenu = false
                                 showPublishSheet = true
@@ -313,7 +313,7 @@ fun RoutePreviewScreen(
                     state.gpxFilePath?.let { path ->
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.share_gpx)) },
-                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
                             onClick = {
                                 showMoreMenu = false
                                 shareRouteGpx(context, path, displayRouteName(state.name))
@@ -329,7 +329,7 @@ fun RoutePreviewScreen(
                         },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Delete,
+                                Icons.Outlined.Delete,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error
                             )
@@ -472,7 +472,7 @@ fun RoutePreviewScreen(
                 // UnfoldMore/UnfoldLess described an in-place resizer this
                 // button no longer is.
                 RoundIconButton(
-                    icon = Icons.Default.OpenInFull,
+                    icon = Icons.Outlined.OpenInFull,
                     contentDescription = stringResource(R.string.map_expand_cd),
                     onClick = {
                         // Entry point (a): the launcher button. Same snapshot
@@ -692,7 +692,7 @@ fun RoutePreviewScreen(
             if (offlineCoverageReady) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Default.CheckCircle,
+                        Icons.Outlined.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
@@ -706,7 +706,7 @@ fun RoutePreviewScreen(
                 }
             } else {
                 TextButton(onClick = { onDownloadOfflineMap(routeId) }) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.prepare_offline))
                 }
@@ -731,7 +731,7 @@ fun RoutePreviewScreen(
                         .fillMaxWidth()
                         .height(52.dp)
                 ) {
-                    Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Navigation, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.start_nav), style = MaterialTheme.typography.titleMedium)
                 }
@@ -842,14 +842,14 @@ fun RoutePreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                RoundIconButton(icon = Icons.Default.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
+                RoundIconButton(icon = Icons.Outlined.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
                     showBasemapSheet = true
                 }
-                RoundIconButton(icon = Icons.Default.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
+                RoundIconButton(icon = Icons.Outlined.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
                     showCrosshair = true
                 }
                 RoundIconButton(
-                    icon = if (rotateWithHeading) Icons.Default.Navigation else Icons.Default.MyLocation,
+                    icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
                     contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
                     tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     onClick = { viewModel.centerOnLocation() }
@@ -1109,7 +1109,7 @@ private fun WaypointListRow(waypoint: WaypointEntity, onClick: () -> Unit) {
             }
             if (waypoint.source == WaypointEntity.SOURCE_GPX) {
                 Icon(
-                    Icons.Default.Landscape,
+                    Icons.Outlined.Landscape,
                     contentDescription = stringResource(R.string.gpx_badge),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
@@ -1210,7 +1210,7 @@ private fun WaypointDetailSheet(waypoint: GpxWaypoint, onDismiss: () -> Unit) {
     ) {
         Column(Modifier.widthIn(max = com.nyasar.app.ui.theme.NyasarContentWidth.sheetMaxWidth).fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, contentDescription = null)
+                Icon(Icons.Outlined.LocationOn, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(waypoint.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

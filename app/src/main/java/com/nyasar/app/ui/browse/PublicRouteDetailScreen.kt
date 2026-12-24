@@ -8,6 +8,7 @@
 
 package com.nyasar.app.ui.browse
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,20 +43,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -200,8 +201,10 @@ fun PublicRouteDetailScreen(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.route_detail_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -225,7 +228,7 @@ fun PublicRouteDetailScreen(
                             Box {
                                 IconButton(onClick = { menuOpen = true }) {
                                     Icon(
-                                        Icons.Default.MoreVert,
+                                        Icons.Outlined.MoreVert,
                                         contentDescription = stringResource(R.string.route_detail_more)
                                     )
                                 }
@@ -247,7 +250,7 @@ fun PublicRouteDetailScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                if (isPublic) Icons.Default.Public else Icons.Default.Lock,
+                                                if (isPublic) Icons.Outlined.Public else Icons.Outlined.Lock,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -266,7 +269,7 @@ fun PublicRouteDetailScreen(
                                         text = { Text(stringResource(R.string.browse_share_route)) },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Default.Share,
+                                                Icons.Outlined.Share,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -292,7 +295,7 @@ fun PublicRouteDetailScreen(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Default.Flag, contentDescription = stringResource(R.string.report_action))
+                                Icon(Icons.Outlined.Flag, contentDescription = stringResource(R.string.report_action))
                             }
                         }
                     }
@@ -413,7 +416,7 @@ fun PublicRouteDetailScreen(
                             ) {
                                 IconButton(onClick = { mapExpanded = true }) {
                                     Icon(
-                                        Icons.Default.OpenInFull,
+                                        Icons.Outlined.OpenInFull,
                                         contentDescription = stringResource(R.string.map_expand_cd),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(20.dp)
@@ -576,7 +579,7 @@ fun PublicRouteDetailScreen(
                                 enabled = !likePending
                             ) {
                                 Icon(
-                                    imageVector = if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    imageVector = if (liked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                                     contentDescription = stringResource(
                                         if (liked) R.string.browse_liked else R.string.browse_like
                                     ),
@@ -630,7 +633,7 @@ fun PublicRouteDetailScreen(
                                 enabled = !savePending
                             ) {
                                 Icon(
-                                    imageVector = if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    imageVector = if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                                     contentDescription = stringResource(
                                         if (saved) R.string.browse_saved else R.string.browse_save
                                     ),
@@ -642,7 +645,7 @@ fun PublicRouteDetailScreen(
                             Spacer(Modifier.weight(1f))
                             IconButton(onClick = onShare) {
                                 Icon(
-                                    Icons.Default.Share,
+                                    Icons.Outlined.Share,
                                     contentDescription = stringResource(R.string.browse_share_route),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(22.dp)
@@ -779,7 +782,7 @@ fun PublicRouteDetailScreen(
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         Icon(
-                                                            Icons.Default.Person,
+                                                            Icons.Outlined.Person,
                                                             contentDescription = null,
                                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.size(17.dp)
@@ -813,7 +816,7 @@ fun PublicRouteDetailScreen(
                                                     var confirmDelete by remember(c.id) { mutableStateOf(false) }
                                                     IconButton(onClick = { confirmDelete = true }) {
                                                         Icon(
-                                                            Icons.Default.MoreVert,
+                                                            Icons.Outlined.MoreVert,
                                                             contentDescription = stringResource(R.string.comment_delete_cd),
                                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.size(18.dp)
@@ -851,7 +854,7 @@ fun PublicRouteDetailScreen(
                                                         }
                                                     ) {
                                                         Icon(
-                                                            Icons.Default.Flag,
+                                                            Icons.Outlined.Flag,
                                                             contentDescription = stringResource(R.string.comment_report_cd),
                                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.size(18.dp)
@@ -995,7 +998,7 @@ fun PublicRouteDetailScreen(
                 ) {
                     IconButton(onClick = { showLayerSheet = true }) {
                         Icon(
-                            Icons.Default.Layers,
+                            Icons.Outlined.Layers,
                             contentDescription = stringResource(R.string.map_layer_cd),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -1128,7 +1131,7 @@ private fun RouteDetailActionBar(
                         Text(stringResource(R.string.browse_saving), maxLines = 1)
                     } else {
                         Icon(
-                            if (inLibraryRouteId != null) Icons.Default.OpenInFull else Icons.Default.BookmarkAdd,
+                            if (inLibraryRouteId != null) Icons.Outlined.OpenInFull else Icons.Outlined.BookmarkAdd,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1151,7 +1154,7 @@ private fun RouteDetailActionBar(
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
                         Icon(
-                            Icons.Default.Download,
+                            Icons.Outlined.Download,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )

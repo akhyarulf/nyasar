@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.ScreenLockPortrait
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.ScreenLockPortrait
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,14 +77,14 @@ fun RecordingOptionsPanel(
             onCheckedChange = onAutoPauseChange
         )
         RecordingOptionRow(
-            icon = Icons.Default.ScreenLockPortrait,
+            icon = Icons.Outlined.ScreenLockPortrait,
             title = stringResource(R.string.rec_options_keep_screen_on),
             subtitle = stringResource(R.string.rec_options_keep_screen_on_desc),
             checked = keepScreenOn,
             onCheckedChange = onKeepScreenOnChange
         )
         RecordingOptionRow(
-            icon = Icons.Default.Route,
+            icon = Icons.Outlined.Route,
             title = stringResource(R.string.rec_options_off_route),
             subtitle = stringResource(R.string.rec_options_off_route_desc),
             checked = offRouteAlertsEnabled,
@@ -94,7 +94,7 @@ fun RecordingOptionsPanel(
         // baris ini jalan pintasnya, sama seperti baris "Pengaturan" di sheet
         // referensi.
         RecordingNavRow(
-            icon = Icons.Default.Settings,
+            icon = Icons.Outlined.Settings,
             title = stringResource(R.string.settings),
             onClick = onOpenSettings
         )
@@ -188,7 +188,7 @@ private fun RecordingNavRow(
         )
         Spacer(Modifier.width(12.dp))
         Icon(
-            Icons.Default.ChevronRight,
+            Icons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp)

@@ -1,5 +1,7 @@
 package com.nyasar.app.ui.profile
 
+import androidx.compose.material3.TopAppBarDefaults
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ManageAccounts
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,8 +83,10 @@ fun AccountScreen(
     val session by authViewModel.sessionState.collectAsState()
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.account_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -219,14 +223,14 @@ private fun AccountContent(
                         .take(20)
                 },
                 label = { Text(stringResource(R.string.username_label)) },
-                leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.AlternateEmail, contentDescription = null) },
                 supportingText = {
                     when {
                         username == session.username -> Text(stringResource(R.string.username_rules))
                         usernameForm.checking -> Text(stringResource(R.string.username_checking))
                         usernameForm.available == true && username.trim().length >= 3 -> Row {
                             Icon(
-                                Icons.Default.CheckCircle,
+                                Icons.Outlined.CheckCircle,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
@@ -268,7 +272,7 @@ private fun AccountContent(
         // ── Account management + logout ──
         AccountCard {
             AccountActionRow(
-                icon = Icons.Default.ManageAccounts,
+                icon = Icons.Outlined.ManageAccounts,
                 title = stringResource(R.string.account_manage_title),
                 subtitle = stringResource(R.string.account_manage_desc)
             ) { showManageAccount = true }
@@ -318,7 +322,7 @@ private fun SignInInvite(onOpenSignIn: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                Icons.Default.AlternateEmail,
+                Icons.Outlined.AlternateEmail,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(40.dp)

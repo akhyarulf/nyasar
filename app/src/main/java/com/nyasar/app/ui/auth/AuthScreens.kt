@@ -18,16 +18,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.MarkEmailRead
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Login
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,7 +108,7 @@ fun LoginScreen(
             value = email,
             onValueChange = { email = it; viewModel.clearFormError() },
             label = { Text(stringResource(R.string.auth_email)) },
-            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
             enabled = !form.busy,
@@ -238,7 +238,7 @@ fun LoginScreen(
                     Text(stringResource(R.string.auth_signing_in))
                 } else {
                     Icon(
-                        Icons.Default.Login,
+                        Icons.Outlined.Login,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -286,7 +286,7 @@ fun ForgotPasswordScreen(
             // error — the next request must reflect the new address.
             onValueChange = { email = it; viewModel.clearPasswordResetSent() },
             label = { Text(stringResource(R.string.auth_email)) },
-            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
             enabled = !resetState.busy,
@@ -400,7 +400,7 @@ fun EmailOtpScreen(
                 value = email,
                 onValueChange = { email = it; viewModel.clearOtpError() },
                 label = { Text(stringResource(R.string.auth_email)) },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 enabled = !state.busy,
@@ -451,7 +451,7 @@ fun EmailOtpScreen(
                     viewModel.clearOtpError()
                 },
                 label = { Text(stringResource(R.string.auth_otp_code)) },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 singleLine = true,
                 enabled = !state.busy,
@@ -562,7 +562,7 @@ fun RegisterScreen(
             ) {
                 Spacer(Modifier.height(12.dp))
                 Icon(
-                    Icons.Default.MarkEmailRead,
+                    Icons.Outlined.MarkEmailRead,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(56.dp)
@@ -629,7 +629,7 @@ fun RegisterScreen(
                 value = email,
                 onValueChange = { email = it; viewModel.clearFormError() },
                 label = { Text(stringResource(R.string.auth_email)) },
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 enabled = !form.busy,
@@ -736,13 +736,13 @@ fun ChooseUsernameScreen(
                 username = input.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(20)
             },
             label = { Text(stringResource(R.string.username_label)) },
-            leadingIcon = { Icon(Icons.Default.AlternateEmail, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.AlternateEmail, contentDescription = null) },
             supportingText = {
                 when {
                     form.checking -> Text(stringResource(R.string.username_checking))
                     form.available == true && username.trim().length >= 3 -> Row {
                         Icon(
-                            Icons.Default.CheckCircle,
+                            Icons.Outlined.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
@@ -853,7 +853,7 @@ private fun AuthScaffold(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        Icons.Default.Hiking,
+                        Icons.Outlined.Hiking,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -879,11 +879,11 @@ private fun PasswordField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
-                    if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = stringResource(
                         if (visible) R.string.auth_hide_password else R.string.auth_show_password
                     )
@@ -903,7 +903,7 @@ private fun PasswordField(
 private fun ErrorBanner(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            Icons.Default.ErrorOutline,
+            Icons.Outlined.ErrorOutline,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(18.dp)
@@ -921,7 +921,7 @@ private fun ErrorBanner(text: String) {
 private fun SuccessBanner(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            Icons.Default.MarkEmailRead,
+            Icons.Outlined.MarkEmailRead,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)

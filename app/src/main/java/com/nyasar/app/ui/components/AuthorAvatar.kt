@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Person
 
 /**
  * The one identity chip in the app: a filled circle carrying the person's
@@ -60,7 +60,7 @@ fun AuthorAvatar(
                 )
             } else {
                 Icon(
-                    Icons.Default.Person,
+                    Icons.Outlined.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(size * 0.55f)

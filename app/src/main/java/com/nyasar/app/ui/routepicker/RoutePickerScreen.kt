@@ -8,10 +8,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -65,7 +65,7 @@ fun RoutePickerScreen(
             actions = {
                 var searchExpanded by remember { mutableStateOf(false) }
                 IconButton(onClick = { searchExpanded = !searchExpanded }) {
-                    Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_track_cd))
+                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.search_track_cd))
                 }
                 if (searchExpanded) {
                     // Inline search field replaces the icon temporarily
@@ -82,7 +82,7 @@ fun RoutePickerScreen(
                 onClick = { pickGpx.launch("*/*") },
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.import_gpx))
             }
@@ -90,7 +90,7 @@ fun RoutePickerScreen(
                 onClick = onOpenDrawRoute,
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.draw_route))
             }
@@ -111,7 +111,7 @@ fun RoutePickerScreen(
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text(stringResource(R.string.search_track_hint)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             singleLine = true
         )
 
@@ -127,14 +127,14 @@ fun RoutePickerScreen(
             if (tracks.isEmpty()) {
                 if (searchQuery.isNotBlank()) {
                     EmptyState(
-                        icon = Icons.Default.Search,
+                        icon = Icons.Outlined.Search,
                         title = stringResource(R.string.empty_search_title),
                         description = stringResource(R.string.empty_search_desc),
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 } else {
                     EmptyState(
-                        icon = Icons.Default.Hiking,
+                        icon = Icons.Outlined.Hiking,
                         title = stringResource(R.string.empty_tracks_title),
                         description = stringResource(R.string.empty_tracks_desc),
                         modifier = Modifier.padding(vertical = 24.dp)

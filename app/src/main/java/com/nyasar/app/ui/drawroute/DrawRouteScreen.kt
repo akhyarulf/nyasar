@@ -6,11 +6,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -216,7 +216,7 @@ fun DrawRouteScreen(
             },
             actions = {
                 IconButton(onClick = viewModel::undoLastPoint, enabled = state.canUndo) {
-                    Icon(Icons.Default.Undo, contentDescription = stringResource(R.string.undo_last_point_cd))
+                    Icon(Icons.Outlined.Undo, contentDescription = stringResource(R.string.undo_last_point_cd))
                 }
                 // "Ikuti jalur" toggle: snap new segments to real OSM
                 // trails/roads. Icon-only + contentDescription like every
@@ -224,7 +224,7 @@ fun DrawRouteScreen(
                 // the icon itself (tint follows the enabled-ish state).
                 IconButton(onClick = { viewModel.setFollowPaths(!state.followPaths) }) {
                     Icon(
-                        Icons.Default.Route,
+                        Icons.Outlined.Route,
                         contentDescription = stringResource(
                             if (state.followPaths) R.string.follow_paths_on_cd else R.string.follow_paths_off_cd
                         ),
@@ -249,13 +249,13 @@ fun DrawRouteScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            MapControlButton(icon = Icons.Default.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
+            MapControlButton(icon = Icons.Outlined.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
                 showBasemapSheet = true
             }
-            MapControlButton(icon = Icons.Default.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
+            MapControlButton(icon = Icons.Outlined.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
                 showCrosshair = true
             }
-            MapControlButton(icon = Icons.Default.MyLocation, contentDescription = stringResource(R.string.go_to_location_cd)) {
+            MapControlButton(icon = Icons.Outlined.MyLocation, contentDescription = stringResource(R.string.go_to_location_cd)) {
                 scope.launch {
                     if (!locationRepository.hasLocationPermission()) return@launch
                     val fix = locationRepository.observeLocation().first()

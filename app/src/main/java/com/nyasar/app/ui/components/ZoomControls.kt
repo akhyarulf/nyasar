@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,12 +42,12 @@ fun ZoomControls(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Surface(shape = CircleShape, tonalElevation = 3.dp, shadowElevation = 2.dp, modifier = Modifier.size(44.dp)) {
             IconButton(onClick = { map?.animateCamera(CameraUpdateFactory.zoomIn()) }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.zoom_in_cd))
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.zoom_in_cd))
             }
         }
         Surface(shape = CircleShape, tonalElevation = 3.dp, shadowElevation = 2.dp, modifier = Modifier.size(44.dp)) {
             IconButton(onClick = { map?.animateCamera(CameraUpdateFactory.zoomOut()) }) {
-                Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.zoom_out_cd))
+                Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.zoom_out_cd))
             }
         }
     }

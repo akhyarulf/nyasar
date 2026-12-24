@@ -1,5 +1,7 @@
 package com.nyasar.app.ui.history
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.NyasarRadius
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -10,15 +12,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -234,8 +236,10 @@ fun ActivityDetailScreen(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = {
                     if (showBarTitle) {
                         Text(
@@ -254,13 +258,13 @@ fun ActivityDetailScreen(
                     if (state.activity != null) {
                         Box {
                             IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options_cd))
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_options_cd))
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                                 if (state.rawPoints.isNotEmpty()) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.share_gpx)) },
-                                        leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Download, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
                                             state.activity?.let { exportGpxToDevice(it, state.rawPoints, state.waypointsDuringActivity) }
@@ -276,7 +280,7 @@ fun ActivityDetailScreen(
                                 if (state.activity?.status == com.nyasar.app.data.db.ActivityStatus.DRAFT) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.publish_draft_now)) },
-                                        leadingIcon = { Icon(Icons.Default.Public, contentDescription = null) },
+                                        leadingIcon = { Icon(Icons.Outlined.Public, contentDescription = null) },
                                         onClick = {
                                             showMenu = false
                                             viewModel.publishDraftNow(activityId)
@@ -285,12 +289,12 @@ fun ActivityDetailScreen(
                                 }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.edit_activity)) },
-                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                                     onClick = { showMenu = false; showRenameDialog = true }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.delete_activity)) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                                     onClick = { showMenu = false; showDeleteDialog = true }
                                 )
                             }
@@ -419,7 +423,7 @@ fun ActivityDetailScreen(
                                     ) {
                                         IconButton(onClick = { showLayerSheet = true }) {
                                             Icon(
-                                                Icons.Default.Layers,
+                                                Icons.Outlined.Layers,
                                                 contentDescription = stringResource(R.string.map_layer_cd),
                                                 tint = MaterialTheme.colorScheme.onSurface
                                             )
@@ -597,7 +601,13 @@ private fun ActivityDetailContent(
         // Preview). Tap-anywhere + expand button open the full-screen map,
         // same two entry points as the other detail screens.
         if (actualTrack.isNotEmpty() || plannedTrack.isNotEmpty()) {
-            Box {
+            // Peta hero sebagai kartu membulat berjarak tepi (bentuk peta
+            // detail Strava), bukan full-bleed menempel layar.
+            Box(
+                Modifier
+                    .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                    .clip(RoundedCornerShape(NyasarRadius.lg))
+            ) {
             NyasarMapView(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -627,7 +637,7 @@ private fun ActivityDetailContent(
             ) {
                 IconButton(onClick = onExpandMap) {
                     Icon(
-                        Icons.Default.OpenInFull,
+                        Icons.Outlined.OpenInFull,
                         contentDescription = stringResource(R.string.map_expand_cd),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
@@ -857,9 +867,10 @@ private fun ActivityDetailContent(
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = { onShareGpx(activity, rawPoints, waypointsDuringActivity) },
+                    shape = RoundedCornerShape(NyasarRadius.pill),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.bagikan_gpx))
                 }
@@ -872,9 +883,10 @@ private fun ActivityDetailContent(
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { onStartBacktrack(activity.id) },
+                    shape = RoundedCornerShape(NyasarRadius.pill),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.backtrack_start_button))
                 }

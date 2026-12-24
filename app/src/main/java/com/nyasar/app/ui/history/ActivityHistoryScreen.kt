@@ -17,11 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.nyasar.app.recording.ShareMetric
 import com.nyasar.app.recording.SportType
-import androidx.compose.material.icons.filled.Hiking
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Hiking
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,7 +117,7 @@ fun ActivityHistoryScreen(
                     // state readout, not a permanently lit button.
                     IconButton(onClick = { showFilters = true }) {
                         Icon(
-                            Icons.Default.Tune,
+                            Icons.Outlined.Tune,
                             contentDescription = stringResource(R.string.history_filter_button),
                             tint = if (sportFilter != null || monthFilter != null) MaterialTheme.colorScheme.primary
                                    else MaterialTheme.colorScheme.onSurface
@@ -236,7 +236,7 @@ private fun ActivityHistoryContent(
                                 }
                             } else {
                                 EmptyState(
-                                    icon = Icons.Default.Hiking,
+                                    icon = Icons.Outlined.Hiking,
                                     title = stringResource(R.string.empty_history_title),
                                     description = stringResource(R.string.empty_history_desc),
                                     ctaText = stringResource(R.string.start_recording),
@@ -524,7 +524,7 @@ private fun HistorySearchBar(
                 )
             },
             leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp))
             },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium,
@@ -872,7 +872,7 @@ private fun ActivityCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.Share,
+                        Icons.Outlined.Share,
                         contentDescription = stringResource(R.string.bagikan_gpx),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -892,7 +892,7 @@ private fun ActivityCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.Image,
+                        Icons.Outlined.Image,
                         contentDescription = stringResource(R.string.share_card_cd),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant

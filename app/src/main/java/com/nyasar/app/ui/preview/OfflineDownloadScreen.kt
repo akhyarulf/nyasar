@@ -1,9 +1,10 @@
 package com.nyasar.app.ui.preview
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
 import androidx.compose.material3.*
@@ -84,8 +85,10 @@ fun OfflineDownloadScreen(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(if (isFreeArea) stringResource(R.string.download_area_offline) else stringResource(R.string.prepare_offline_map)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -153,7 +156,7 @@ fun OfflineDownloadScreen(
                             },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
                         ) {
-                            Icon(Icons.Default.MyLocation, contentDescription = stringResource(R.string.around_me_cd))
+                            Icon(Icons.Outlined.MyLocation, contentDescription = stringResource(R.string.around_me_cd))
                         }
                     }
                 }
@@ -293,7 +296,7 @@ fun OfflineDownloadScreen(
                         is DownloadState.Done -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Default.CheckCircle,
+                                    Icons.Outlined.CheckCircle,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )

@@ -9,9 +9,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -78,7 +78,7 @@ fun SportFilterSheet(
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
-                        Icons.Default.Close,
+                        Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.close_cd2),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -95,7 +95,7 @@ fun SportFilterSheet(
                 placeholder = { Text(stringResource(R.string.search), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                 leadingIcon = { 
                     Icon(
-                        Icons.Default.Search, 
+                        Icons.Outlined.Search, 
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -168,7 +168,7 @@ private fun SportListItem(
         
         if (isSelected) {
             Icon(
-                Icons.Default.Check,
+                Icons.Outlined.Check,
                 contentDescription = stringResource(R.string.selected_cd),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)

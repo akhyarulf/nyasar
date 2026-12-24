@@ -25,14 +25,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DirectionsBike
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DirectionsBike
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -267,9 +267,9 @@ fun BasemapPickerSheet(
             // same border+check-badge toggle language as the sections above;
             // each toggle persists app-wide via SettingsRepository.
             val dataTiles = listOfNotNull(
-                DataTile(stringResource(R.string.data_my_routes), Icons.Filled.Route, Color(0xFF42A5F5), myRoutesEnabled, onToggleMyRoutes),
-                if (showWaypointsToggle) DataTile(stringResource(R.string.data_waypoints), Icons.Filled.Place, Color(0xFFE8734D), waypointsVisible, onToggleWaypoints) else null,
-                if (showOfflineAreasToggle) DataTile(stringResource(R.string.data_offline_areas), Icons.Filled.Layers, Color(0xFF6BAE4D), offlineAreasEnabled, onToggleOfflineAreas) else null
+                DataTile(stringResource(R.string.data_my_routes), Icons.Outlined.Route, Color(0xFF42A5F5), myRoutesEnabled, onToggleMyRoutes),
+                if (showWaypointsToggle) DataTile(stringResource(R.string.data_waypoints), Icons.Outlined.Place, Color(0xFFE8734D), waypointsVisible, onToggleWaypoints) else null,
+                if (showOfflineAreasToggle) DataTile(stringResource(R.string.data_offline_areas), Icons.Outlined.Layers, Color(0xFF6BAE4D), offlineAreasEnabled, onToggleOfflineAreas) else null
             )
             PickerGrid(items = dataTiles) { tile ->
                 DataToggleTile(
@@ -489,7 +489,7 @@ private fun DataToggleTile(
                             .size(18.dp)
                     ) {
                         Icon(
-                            Icons.Default.Check,
+                            Icons.Outlined.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(3.dp)
@@ -511,9 +511,9 @@ private fun DataToggleTile(
 }
 
 private fun overlayIcon(overlay: OverlayLayer): ImageVector = when (overlay) {
-    OverlayLayer.HIKING -> Icons.Default.DirectionsWalk
-    OverlayLayer.CYCLING -> Icons.Default.DirectionsBike
-    OverlayLayer.MTB -> Icons.Default.Terrain
+    OverlayLayer.HIKING -> Icons.Outlined.DirectionsWalk
+    OverlayLayer.CYCLING -> Icons.Outlined.DirectionsBike
+    OverlayLayer.MTB -> Icons.Outlined.Terrain
 }
 
 @Composable
@@ -621,7 +621,7 @@ private fun GenericScene(entry: BasemapEntry, modifier: Modifier = Modifier) {
             drawRect(Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.75f))))
         }
         Icon(
-            imageVector = if (entry.isRaster) Icons.Default.Public else Icons.Default.Layers,
+            imageVector = if (entry.isRaster) Icons.Outlined.Public else Icons.Outlined.Layers,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.85f),
             modifier = Modifier.fillMaxSize(0.4f)

@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.recording
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -7,11 +8,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -105,8 +106,10 @@ fun PostRecordingForm(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.review_activity)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -116,7 +119,7 @@ fun PostRecordingForm(
                 actions = {
                     IconButton(onClick = { showDiscardDialog = true }) {
                         Icon(
-                            Icons.Default.Delete,
+                            Icons.Outlined.Delete,
                             contentDescription = stringResource(R.string.discard_cd),
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -345,7 +348,7 @@ fun PostRecordingForm(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.Info,
+                        Icons.Outlined.Info,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(16.dp)
@@ -388,7 +391,7 @@ fun PostRecordingForm(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
             ) {
-                Icon(Icons.Default.Check, contentDescription = null)
+                Icon(Icons.Outlined.Check, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.save_activity))
             }

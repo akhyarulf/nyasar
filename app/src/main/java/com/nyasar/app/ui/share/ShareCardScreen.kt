@@ -18,8 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -142,7 +142,7 @@ fun ShareCardScreen(
                 title = { Text(stringResource(R.string.share_activity)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close_cd2))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close_cd2))
                     }
                 }
             )
@@ -311,7 +311,7 @@ fun ShareCardScreen(
                 enabled = bitmaps.isNotEmpty(),
                 shape = RoundedCornerShape(NyasarRadius.md)
             ) {
-                Icon(Icons.Default.Share, contentDescription = null)
+                Icon(Icons.Outlined.Share, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.share_activity), style = MaterialTheme.typography.titleMedium)
             }

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryAlert
+import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -79,7 +79,7 @@ fun BatterySaverDialog(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Default.BatteryAlert,
+                            Icons.Outlined.BatteryAlert,
                             contentDescription = null,
                             tint = WarningAmber,
                             modifier = Modifier.size(26.dp)

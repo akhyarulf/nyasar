@@ -1,5 +1,7 @@
 package com.nyasar.app.ui.settings
 
+import androidx.compose.material3.TopAppBarDefaults
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,8 +46,10 @@ import com.nyasar.app.ui.components.AnimatedScreen
 @Composable
 fun LegalScreen(onBack: () -> Unit = {}) {
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.legal_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

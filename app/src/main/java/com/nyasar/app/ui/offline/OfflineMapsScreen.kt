@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.offline
 
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,10 +8,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,8 +63,10 @@ fun OfflineMapsScreen(
     var pendingDelete by remember { mutableStateOf<OfflineRegionUi?>(null) }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.offline_maps_setting)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -75,7 +78,7 @@ fun OfflineMapsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onDownloadArea,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.download_area)) }
             )
         }
@@ -85,7 +88,7 @@ fun OfflineMapsScreen(
                 when {
                     state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     state.regions.isEmpty() -> EmptyState(
-                        icon = Icons.Default.Download,
+                        icon = Icons.Outlined.Download,
                         title = stringResource(R.string.no_offline_maps),
                         description = stringResource(R.string.no_offline_maps_desc),
                         // Spec §5: empty state needs a real central CTA, not
@@ -197,12 +200,12 @@ private fun OfflineRegionCard(
                     StatusTag(completed = item.completed, statusKnown = item.statusKnown, statusError = item.statusError)
                     Box {
                         IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.options_cd), tint = Color.White)
+                            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.options_cd), tint = Color.White)
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete)) },
-                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                                 onClick = { showMenu = false; onDeleteRequest() }
                             )
                         }

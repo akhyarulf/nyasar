@@ -1210,7 +1210,7 @@ fun RecordingScreen(
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(start = 12.dp, top = 12.dp)
-                .size(52.dp)
+                .size(48.dp)
                 .pressScale(backInteraction),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1222,7 +1222,7 @@ fun RecordingScreen(
                     Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = stringResource(R.string.exit),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(28.dp)
                 )
                 // v0.9.3 affordance: while the session is live the back
                 // button asks first (exit-confirmation dialog below) — the
@@ -1625,8 +1625,8 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .safeDrawingPadding()
-                .padding(top = 72.dp, end = 12.dp),
-            diameter = 52.dp
+                .padding(top = 68.dp, end = 12.dp),
+            diameter = 48.dp
         )
 
         // Recording options — gear paling atas di kolom kanan (posisi yang
@@ -1647,14 +1647,14 @@ fun RecordingScreen(
                 .align(Alignment.TopEnd)
                 .safeDrawingPadding()
                 .padding(top = 12.dp, end = 12.dp)
-                .size(52.dp)
+                .size(48.dp)
                 .pressScale(optionsInteraction)
         ) {
             Icon(
                 Icons.Outlined.Settings,
                 contentDescription = stringResource(R.string.rec_options_cd),
                 tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(14.dp)
+                modifier = Modifier.padding(12.dp)
             )
         }
 
@@ -1747,7 +1747,7 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 12.dp, bottom = mapButtonsBottom + 124.dp)
+                .padding(end = 12.dp, bottom = mapButtonsBottom + 114.dp)
         ) {
             Surface(
                 onClick = { showCrosshair = true },
@@ -1756,16 +1756,16 @@ fun RecordingScreen(
                 tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
                 shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(48.dp)
                     .pressScale(addWaypointInteraction)
             ) {
                 Icon(
                     Icons.Outlined.Place,
                     contentDescription = stringResource(R.string.add_waypoint_cd),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    // padding 14dp = ikon tetap 24dp: yang bertambah hanya
+                    // padding 12dp = ikon tetap 24dp: yang bertambah hanya
                     // area sentuh, bukan bobot visual ikonnya.
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(12.dp)
                 )
             }
         }
@@ -1778,7 +1778,7 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 12.dp, bottom = mapButtonsBottom + 62.dp)
+                .padding(end = 12.dp, bottom = mapButtonsBottom + 58.dp)
         ) {
             Surface(
                 onClick = { showBasemapSheet = true },
@@ -1787,14 +1787,14 @@ fun RecordingScreen(
                 tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
                 shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(48.dp)
                     .pressScale(layersInteraction)
             ) {
                 Icon(
                     Icons.Outlined.Layers,
                     contentDescription = stringResource(R.string.map_layer_cd),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(14.dp)
+                    modifier = Modifier.padding(12.dp)
                 )
             }
         }
@@ -1819,7 +1819,7 @@ fun RecordingScreen(
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
                 .padding(end = 12.dp, bottom = mapButtonsBottom)
-                .size(52.dp)
+                .size(48.dp)
         ) {
             Icon(
                 when (cameraMode) {
@@ -1917,10 +1917,10 @@ fun RecordingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
-                // Radius 24dp dan warna kartu feed: sama dengan kartu rute di
-                // Jelajah. Tanpa bayangan — kartu duduk di atas peta yang
-                // sudah diredupkan, seperti kanvas feed.
-                shape = RoundedCornerShape(NyasarRadius.lg),
+                // Radius 18dp, lebih kecil dari kartu kontrol 24dp (bentuk
+                // kartu stat Strava). Tanpa bayangan — kartu duduk di atas peta
+                // yang sudah diredupkan, seperti kanvas feed.
+                shape = RoundedCornerShape(NyasarRadius.md),
                 color = LocalFeedCard.current,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
@@ -2027,7 +2027,7 @@ fun RecordingScreen(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             // ── Kartu kontrol (mengambang di atas peta) ──
             Surface(
@@ -2569,13 +2569,11 @@ private fun BigStatBlock(
                 // utama satu tingkat lebih besar. Ukuran metrik samping
                 // sengaja tidak dinaikkan: kolom waktu hanya selebar ~100dp,
                 // "00:00:00" di atas headlineMedium sudah mentok di sana.
-                style = when {
-                    isHero -> MaterialTheme.typography.headlineLarge
-                    compact -> MaterialTheme.typography.titleLarge
-                    else -> MaterialTheme.typography.headlineMedium
-                }.copy(
+                style = (if (compact) MaterialTheme.typography.titleLarge
+                         else MaterialTheme.typography.headlineMedium).copy(
+                    fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
-                    letterSpacing = if (isHero) (-0.7).sp else (-0.4).sp
+                    letterSpacing = (-0.5).sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -2899,10 +2897,8 @@ private fun RecordingControls(
                         Text(
                             stringResource(animatedSport.labelRes),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
-                                FontWeight.Normal else FontWeight.SemiBold,
-                            color = if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
-                                MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 104.dp)
@@ -2958,8 +2954,9 @@ private fun RecordingControls(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.add_route_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 104.dp)

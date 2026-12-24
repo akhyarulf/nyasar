@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,12 +37,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyasar.app.R
 import com.nyasar.app.ui.components.AuthorAvatar
 import com.nyasar.app.ui.components.NyasarTabHeader
 import com.nyasar.app.ui.components.TabHeaderAction
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 
 /**
  * Profile tab (IA rework 2026, rev4): identity lives IN the top bar — the
@@ -143,7 +147,7 @@ fun ProfileScreen(
         // instead of floating in blank space.
         TabRow(
             selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = LocalFeedCanvas.current,
             contentColor = MaterialTheme.colorScheme.onSurface,
             indicator = { tabPositions ->
                 TabRowDefaults.SecondaryIndicator(
@@ -157,12 +161,24 @@ fun ProfileScreen(
             Tab(
                 selected = selectedTab == ProfileTab.HISTORY.ordinal,
                 onClick = { selectedTab = ProfileTab.HISTORY.ordinal },
-                text = { Text(stringResource(R.string.profile_tab_history), style = MaterialTheme.typography.labelLarge) }
+                text = {
+                    Text(
+                        stringResource(R.string.profile_tab_history),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selectedTab == ProfileTab.HISTORY.ordinal) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
             )
             Tab(
                 selected = selectedTab == ProfileTab.SAVED.ordinal,
                 onClick = { selectedTab = ProfileTab.SAVED.ordinal },
-                text = { Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.labelLarge) }
+                text = {
+                    Text(
+                        stringResource(R.string.saved_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selectedTab == ProfileTab.SAVED.ordinal) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
             )
         }
     }
@@ -174,13 +190,14 @@ fun ProfileScreen(
             // Unified tab header (same recipe as Maps/Library/Explore).
             NyasarTabHeader(
                 title = stringResource(R.string.profile_title),
+                containerColor = LocalFeedCanvas.current,
                 actions = {
                     if (selectedTab == ProfileTab.HISTORY.ordinal) {
                         // Green = a filter is applied (state), otherwise a
                         // plain toolbar glyph like the reference's icons.
                         IconButton(onClick = { showHistoryFilters = true }) {
                             Icon(
-                                Icons.Default.Tune,
+                                Icons.Outlined.Tune,
                                 contentDescription = stringResource(R.string.history_filter_button),
                                 tint = if (historyFiltersActive) MaterialTheme.colorScheme.primary
                                        else MaterialTheme.colorScheme.onSurface
@@ -188,7 +205,7 @@ fun ProfileScreen(
                         }
                     }
                     TabHeaderAction(
-                        icon = Icons.Default.Settings,
+                        icon = Icons.Outlined.Settings,
                         contentDescription = stringResource(R.string.settings),
                         onClick = onOpenSettings
                     )
@@ -213,8 +230,12 @@ fun ProfileScreen(
         // Nested-destination hosting (profile?tab=…): own Scaffold + back
         // arrow, so it reads like settings/preview/etc.
         Scaffold(
+            containerColor = LocalFeedCanvas.current,
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = LocalFeedCanvas.current
+                    ),
                     title = {
                         Text(
                             stringResource(
@@ -235,7 +256,7 @@ fun ProfileScreen(
                         if (selectedTab == ProfileTab.HISTORY.ordinal) {
                             IconButton(onClick = { showHistoryFilters = true }) {
                                 Icon(
-                                    Icons.Default.Tune,
+                                    Icons.Outlined.Tune,
                                     contentDescription = stringResource(R.string.history_filter_button),
                                     tint = if (historyFiltersActive) MaterialTheme.colorScheme.primary
                                            else MaterialTheme.colorScheme.onSurface
@@ -244,7 +265,7 @@ fun ProfileScreen(
                         }
                         IconButton(onClick = onOpenSettings) {
                             Icon(
-                                Icons.Default.Settings,
+                                Icons.Outlined.Settings,
                                 contentDescription = stringResource(
                                     R.string.settings
                                 )
@@ -293,7 +314,7 @@ private fun ProfileHistoryPane(
     // Totals strip sits ABOVE the list, not inside it: the History pane is a
     // separate LazyColumn component, and the numbers are the reason people
     // open this tab at all. It stays put while the list scrolls under it.
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(LocalFeedCanvas.current)) {
         ProfileStatsStrip()
         Box(Modifier.weight(1f)) {
             com.nyasar.app.ui.history.ActivityHistoryEmbedded(

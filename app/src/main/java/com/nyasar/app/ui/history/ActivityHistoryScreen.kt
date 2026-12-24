@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -65,6 +67,9 @@ import com.nyasar.app.ui.components.EmptyState
 import com.nyasar.app.ui.components.LocalFeedScrollState
 import kotlinx.coroutines.flow.first
 import com.nyasar.app.ui.components.pressScale
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
+import com.nyasar.app.ui.theme.NyasarRadius
 import com.nyasar.app.ui.theme.NyasarSpacing
 import com.nyasar.app.ui.theme.NyasarStatValue
 
@@ -95,8 +100,12 @@ fun ActivityHistoryScreen(
     val sportFilter by viewModel.sportFilter.collectAsState()
     val monthFilter by viewModel.monthFilter.collectAsState()
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = LocalFeedCanvas.current
+                ),
                 title = { Text(stringResource(R.string.history)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -169,7 +178,7 @@ private fun ActivityHistoryContent(
     val thumbnails by viewModel.thumbnails.collectAsState()
     val monthFilter by viewModel.monthFilter.collectAsState()
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(LocalFeedCanvas.current)) {
         when (state.loadState) {
                 HistoryLoadState.LOADING -> {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -249,7 +258,7 @@ private fun ActivityHistoryContent(
                                 // full-bleed now (map included), separated by
                                 // hairlines instead of floating in a margin.
                                 state = feedListState,
-                                contentPadding = PaddingValues(vertical = 12.dp),
+                                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                             // itemsIndexed: indeks sudah tersedia, jadi delay
@@ -616,10 +625,13 @@ private fun ActivityCard(
     // run edge to edge (reference-app anatomy). A rounded tile with 16dp side
     // margins pushed the map into a small inset frame and made every row look
     // like an equal-weight widget instead of a feed entry.
+    // Kartu feed di atas kanvas redup, sama seperti kartu Jelajah, Library,
+    // dan tab Profil: sudut 24dp, satu warna kartu, tanpa divider.
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .background(LocalFeedCard.current)
             .pressScale(cardInteraction)
             .clickable(
                 interactionSource = cardInteraction,
@@ -627,7 +639,6 @@ private fun ActivityCard(
                 onClick = onClick
             )
     ) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Column {
             Column(Modifier.padding(16.dp)) {
                 // Header: icon + sport label + date
@@ -637,7 +648,7 @@ private fun ActivityCard(
                     // shape choice is what stops the header reading as
                     // "generic Material list with a dot icon".
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.size(40.dp)
                     ) {
@@ -677,7 +688,7 @@ private fun ActivityCard(
                 // Wikiloc-style draft chip — a draft must be visibly NOT a
                 // regular finished activity (its publish is deferred).
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(activity.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(activity.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (activity.status == com.nyasar.app.data.db.ActivityStatus.DRAFT) {
                         Spacer(Modifier.width(8.dp))
                         Surface(
@@ -838,36 +849,53 @@ private fun ActivityCard(
             // Action row: two share targets, evenly spread across the full
             // width like a feed footer (reference-app anatomy) instead of two
             // small icons huddled in the middle of an otherwise empty bar.
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            // Baris aksi ikon 40dp rata kanan, pola yang sama dengan kartu
+            // feed Jelajah: ikon tenang, tanpa garis pemisah.
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp),
+                    .padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = onShareGpx,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                val shareGpxInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .pressScale(shareGpxInteraction)
+                        .clickable(
+                            interactionSource = shareGpxInteraction,
+                            indication = null,
+                            onClick = onShareGpx
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Default.Share,
                         contentDescription = stringResource(R.string.bagikan_gpx),
-                        // Full-strength icon, 24dp: the reference footer's
-                        // glyphs are as bright as the title above them, not
-                        // a muted "disabled-looking" tint.
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurface
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(
-                    onClick = onShare,
-                    modifier = Modifier.weight(1f).height(48.dp)
+                val shareCardInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .pressScale(shareCardInteraction)
+                        .clickable(
+                            interactionSource = shareCardInteraction,
+                            indication = null,
+                            onClick = onShare
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Default.Image,
                         contentDescription = stringResource(R.string.share_card_cd),
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurface
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -887,8 +915,8 @@ private fun StatColumn(
 ) {
     Column(modifier, horizontalAlignment = Alignment.Start) {
         Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

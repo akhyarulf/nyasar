@@ -1,51 +1,62 @@
 package com.nyasar.app.ui.components
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import com.nyasar.app.R
+import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarMotion
+import com.nyasar.app.ui.theme.RecordAccent
 
 /**
  * Bottom-bar navigation concept (2026 IA rework — PROJECT_CONTEXT.md):
  *
  *   Browse | Map | Record | Library | Profile
  *
- * - Browse  — NEW public-route browser (search/filter/sort, Fase 2 poin 3).
- * - Map     — the previous HomeScreen fullscreen map, MOVED (not rebuilt).
- * - Record  — unchanged, straight onto the recording screen.
- * - Library — TrackAndMapsScreen unchanged (GPX import/draw/offline maps).
+ * - Browse  — public-route browser (search/filter/sort).
+ * - Map     — HomeScreen fullscreen map ("home" route string kept).
+ * - Record  — the live recording screen.
+ * - Library — TrackAndMapsScreen (GPX import/draw/offline maps).
  * - Profile — History + Saved tabs; Settings behind the header's gear icon.
  *
- * The old standalone "history"/"settings" routes still exist as nav
- * destinations ONLY inside the Profile tab (see ProfileScreen) — they are
- * no longer bottom-bar entries, and the old "home" route string is kept
- * for the Map tab so every existing "navigate(\"home\")" call site
- * (offline-map focus, TrackAndMaps' home button) keeps working untouched.
+ * Tampilan mengikuti bentuk bar bawah Strava: ikon garis (outlined), tanpa
+ * pil indikator, latar kartu feed dengan garis rambut di atas, label kecil di
+ * bawah setiap ikon, yang terpilih memakai ikon + label lebih tebal. Tab
+ * Record selalu memakai aksen rekam (RecordAccent). Warna tetap palet Nyasar.
  */
 val BOTTOM_BAR_ROUTES = setOf("browse", "home", "track-and-maps", "profile")
 private const val RECORDING_ROUTE_PREFIX = "recording?"
@@ -71,30 +82,27 @@ private data class BottomTab(
     val labelRes: Int,
     val icon: ImageVector,
     /** Route template to match against currentRoute for the "selected"
-     *  highlight — needed only where it differs from [route] (navigate()
-     *  argument string vs. the composable's registered template, e.g.
-     *  optional query params get filled in by NavHost before
-     *  destination.route is read back). Defaults to [route] itself. */
+     *  highlight — needed only where it differs from [route]. */
     val matchRoute: String = route
 )
 
 private val TABS = listOf(
-    BottomTab("browse", R.string.nav_browse, Icons.Default.Explore),
+    BottomTab("browse", R.string.nav_browse, Icons.Outlined.Explore),
     // Map = the old HomeScreen, route string deliberately unchanged.
-    BottomTab("home", R.string.nav_map, Icons.Default.Map),
-    // Record goes straight to the live recording screen (map + big Play
-    // button) — unchanged from the previous IA.
+    BottomTab("home", R.string.nav_map, Icons.Outlined.Map),
+    // Record goes straight to the live recording screen; ikon lingkaran
+    // bergaris dengan plus, seperti tab rekam bar bawah Strava.
     BottomTab(
         route = "recording?autoStart=false",
         labelRes = R.string.nav_record,
-        icon = Icons.Default.FiberManualRecord,
+        icon = Icons.Outlined.AddCircleOutline,
         matchRoute = "recording?routeId={routeId}&autoStart={autoStart}"
     ),
-    BottomTab("track-and-maps", R.string.nav_library, Icons.Default.Layers),
+    BottomTab("track-and-maps", R.string.nav_library, Icons.Outlined.Layers),
     BottomTab(
         route = "profile",
         labelRes = R.string.nav_profile,
-        icon = Icons.Default.Person,
+        icon = Icons.Outlined.Person,
         matchRoute = "profile?tab={tab}"
     )
 )
@@ -102,96 +110,89 @@ private val TABS = listOf(
 /**
  * Permanent 5-tab shell. Deliberately dumb — no state of its own, just
  * renders [currentRoute] highlighted and forwards taps. Does NOT decide when
- * it's visible; that's the caller's job (see [BOTTOM_BAR_ROUTES]), since
- * visibility depends on nav-graph knowledge this component shouldn't need.
- *
- * UI: M3 NavigationBar with the shared theme (surfaceContainer bar, primary
- * indicator pill) and an animated selection — the icon pops to full size /
- * labels stay, so switching tabs reads as motion rather than a color flip,
- * using the shared [NyasarMotion] spring. Route-matching logic is byte-
- * identical to the pre-rework version (prefix matching for parameterized
- * routes, exact match for plain tabs).
+ * it's visible; that's the caller's job, since visibility depends on
+ * nav-graph knowledge this component shouldn't need.
  */
 @Composable
 fun NyasarBottomBar(currentRoute: String?, onTabSelected: (String) -> Unit, modifier: Modifier = Modifier) {
-    NavigationBar(
-        modifier = modifier,
-        tonalElevation = 2.dp
-    ) {
-        TABS.forEach { tab ->
-            // BUG FIX (kept from the pre-rework bar): use prefix matching for
-            // parameterized tabs, since the actual route can carry different
-            // parameters but must still highlight its tab. Exact match for
-            // plain tabs: "track-and-maps?pickMode=true" is a separate route
-            // (Recording's route picker), NOT the Library tab.
-            val isSelected = when {
-                tab.route == "recording?autoStart=false" -> currentRoute?.startsWith("recording?") == true
-                tab.route == "track-and-maps" -> currentRoute == "track-and-maps"
-                tab.route == "profile" -> currentRoute == tab.matchRoute ||
-                    currentRoute?.startsWith("profile?tab=") == true
-                else -> currentRoute == tab.matchRoute
-            }
-            // Animated selection: regular tabs scale gently, while Record
-            // gets a slightly stronger, floating treatment because it is the
-            // app's primary action rather than just another destination.
-            val isRecord = tab.route == "recording?autoStart=false"
-            val iconScale by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = when {
-                    isRecord && isSelected -> 1.05f
-                    isRecord -> 0.98f
-                    isSelected -> 1.12f
-                    else -> 1f
-                },
-                animationSpec = NyasarMotion.press(),
-                label = "tabIconScale"
-            )
-            NavigationBarItem(
-                selected = isSelected,
-                onClick = { if (!isSelected) onTabSelected(tab.route) },
-                icon = {
-                    Box(
+    Surface(color = LocalFeedCard.current, modifier = modifier) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .height(56.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TABS.forEach { tab ->
+                    // BUG FIX (kept from the pre-rework bar): use prefix matching for
+                    // parameterized tabs, since the actual route can carry different
+                    // parameters but must still highlight its tab. Exact match for
+                    // plain tabs: "track-and-maps?pickMode=true" is a separate route
+                    // (Recording's route picker), NOT the Library tab.
+                    val isSelected = when {
+                        tab.route == "recording?autoStart=false" -> currentRoute?.startsWith("recording?") == true
+                        tab.route == "track-and-maps" -> currentRoute == "track-and-maps"
+                        tab.route == "profile" -> currentRoute == tab.matchRoute ||
+                            currentRoute?.startsWith("profile?tab=") == true
+                        else -> currentRoute == tab.matchRoute
+                    }
+                    val isRecord = tab.route == "recording?autoStart=false"
+                    val interaction = remember { MutableInteractionSource() }
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected || isRecord) 1.08f else 1f,
+                        animationSpec = NyasarMotion.press(),
+                        label = "tabIconScale"
+                    )
+                    val tint by animateColorAsState(
+                        targetValue = when {
+                            isRecord -> RecordAccent
+                            isSelected -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        label = "tabTint"
+                    )
+                    Column(
                         modifier = Modifier
-                            .size(if (isRecord) 44.dp else 24.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                                translationY = if (isRecord && isSelected) -3f else 0f
-                            },
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .pressScale(interaction)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null
+                            ) { if (!isSelected) onTabSelected(tab.route) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        if (isRecord) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
                             Icon(
                                 tab.icon,
                                 contentDescription = stringResource(tab.labelRes),
-                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                       else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .background(
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.primaryContainer,
-                                        shape = CircleShape
-                                    )
-                                    .padding(11.dp)
-                            )
-                        } else {
-                            Icon(
-                                tab.icon,
-                                contentDescription = stringResource(tab.labelRes),
-                                modifier = Modifier.size(24.dp)
+                                tint = tint,
+                                modifier = Modifier.size(if (isRecord) 26.dp else 24.dp)
                             )
                         }
+                        Text(
+                            stringResource(tab.labelRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected || isRecord) tint else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                },
-                label = { Text(stringResource(tab.labelRes), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    indicatorColor = if (isRecord) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
+                }
+            }
         }
     }
 }

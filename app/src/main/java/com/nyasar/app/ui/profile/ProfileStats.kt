@@ -1,15 +1,14 @@
 package com.nyasar.app.ui.profile
 
 import android.app.Application
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,13 +17,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyasar.app.R
 import com.nyasar.app.data.db.ActivityEntity
 import com.nyasar.app.data.db.AppDatabase
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
+import com.nyasar.app.ui.theme.NyasarRadius
 import com.nyasar.app.ui.theme.NyasarSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -149,52 +153,56 @@ fun ProfileStatsStrip(
     val placeholder = "\u2014"
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = LocalFeedCanvas.current,
         modifier = modifier.fillMaxWidth()
     ) {
+        // Kartu feed di atas kanvas redup, sama seperti tab Jelajah dan
+        // Library: tiga angka besar per kolom, label kapital di bawahnya,
+        // lalu dua chip rentang waktu tanpa bingkai.
         Column(
-            modifier = Modifier.padding(
-                start = NyasarSpacing.lg,
-                end = NyasarSpacing.lg,
-                top = NyasarSpacing.md,
-                bottom = NyasarSpacing.sm
-            )
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                StatCell(
-                    value = if (state.loading) placeholder else formatTotalDistance(totals.distanceMeters),
-                    label = stringResource(R.string.distance),
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    value = if (state.loading) placeholder else totals.activityCount.toString(),
-                    label = stringResource(R.string.profile_stats_activities),
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    value = if (state.loading) placeholder else formatTotalGain(totals.elevationGainM),
-                    label = stringResource(R.string.elevation_gain),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(NyasarSpacing.sm))
-            Row {
-                FilterChip(
-                    selected = range == ProfileStatsRange.THIS_YEAR,
-                    onClick = { viewModel.setRange(ProfileStatsRange.THIS_YEAR) },
-                    label = { Text(stringResource(R.string.profile_stats_this_year)) }
-                )
-                Spacer(Modifier.width(NyasarSpacing.sm))
-                FilterChip(
-                    selected = range == ProfileStatsRange.ALL_TIME,
-                    onClick = { viewModel.setRange(ProfileStatsRange.ALL_TIME) },
-                    label = { Text(stringResource(R.string.profile_stats_all_time)) }
-                )
+            Surface(
+                shape = RoundedCornerShape(NyasarRadius.lg),
+                color = LocalFeedCard.current,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        StatCell(
+                            value = if (state.loading) placeholder else formatTotalDistance(totals.distanceMeters),
+                            label = stringResource(R.string.distance),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCell(
+                            value = if (state.loading) placeholder else totals.activityCount.toString(),
+                            label = stringResource(R.string.profile_stats_activities),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatCell(
+                            value = if (state.loading) placeholder else formatTotalGain(totals.elevationGainM),
+                            label = stringResource(R.string.elevation_gain),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(NyasarSpacing.md))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RangeChip(
+                            label = stringResource(R.string.profile_stats_this_year),
+                            selected = range == ProfileStatsRange.THIS_YEAR,
+                            onClick = { viewModel.setRange(ProfileStatsRange.THIS_YEAR) }
+                        )
+                        RangeChip(
+                            label = stringResource(R.string.profile_stats_all_time),
+                            selected = range == ProfileStatsRange.ALL_TIME,
+                            onClick = { viewModel.setRange(ProfileStatsRange.ALL_TIME) }
+                        )
+                    }
+                }
             }
         }
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
     }
 }
 
@@ -203,14 +211,36 @@ private fun StatCell(value: String, label: String, modifier: Modifier = Modifier
     Column(modifier = modifier) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+/** Chip rentang waktu: pil datar tanpa bingkai; yang aktif sage muda. */
+@Composable
+private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(NyasarRadius.pill),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                       else MaterialTheme.colorScheme.onSurfaceVariant
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             maxLines = 1
         )
     }

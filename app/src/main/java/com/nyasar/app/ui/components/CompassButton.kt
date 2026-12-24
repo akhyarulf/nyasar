@@ -70,24 +70,10 @@ fun CompassButton(
 
     val northColor = MaterialTheme.colorScheme.error
     val southColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val ringColor = MaterialTheme.colorScheme.outlineVariant
-    val labelColor = MaterialTheme.colorScheme.onSurface
 
     val contentAlpha by animateFloatAsState(
         targetValue = if (facingNorth) 0.8f else 1f,
         label = "compassAlpha"
-    )
-
-    // Huruf N diukur sekali per style (bukan per frame) supaya Canvas tidak
-    // mengukur teks di setiap redraw saat bearing berubah.
-    val textMeasurer = rememberTextMeasurer()
-    val northLabel = textMeasurer.measure(
-        text = "N",
-        style = TextStyle(
-            color = labelColor,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold
-        )
     )
 
     Surface(
@@ -105,55 +91,38 @@ fun CompassButton(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Kompas gaya Strava: tombol bundar bersih berisi jarum dua sisi
+            // saja (tanpa cincin dan huruf N). Ujung utara berwarna error,
+            // ekor selatan lebih tenang.
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
-                val ringRadius = size.minDimension * 0.42f
-
-                drawCircle(
-                    color = ringColor.copy(alpha = 0.7f),
-                    radius = ringRadius,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 1.dp.toPx())
-                )
+                val r = size.minDimension * 0.30f
 
                 rotate(degrees = -normalized, pivot = Offset(cx, cy)) {
-                    // Jarum pendek berpangkal di PUSAT (bukan segitiga yang
-                    // melayang dekat cincin): bentuknya jadi terbaca sebagai
-                    // penunjuk arah, dan ujungnya berhenti di 0.55r supaya
-                    // tidak menabrak huruf N di bagian atas dial.
                     drawPath(
                         path = Path().apply {
-                            moveTo(cx, cy - ringRadius * 0.55f)
-                            lineTo(cx - ringRadius * 0.18f, cy)
-                            lineTo(cx + ringRadius * 0.18f, cy)
+                            moveTo(cx, cy - r)
+                            lineTo(cx - r * 0.42f, cy + r * 0.14f)
+                            lineTo(cx, cy)
+                            lineTo(cx + r * 0.42f, cy + r * 0.14f)
                             close()
                         },
                         color = northColor,
                         style = Fill
                     )
-                    // Ekor selatan — lebih tipis dan pudar: yang dicari user
-                    // adalah utara, sisanya hanya penyeimbang visual.
                     drawPath(
                         path = Path().apply {
-                            moveTo(cx, cy + ringRadius * 0.48f)
-                            lineTo(cx - ringRadius * 0.14f, cy)
-                            lineTo(cx + ringRadius * 0.14f, cy)
+                            moveTo(cx, cy + r)
+                            lineTo(cx - r * 0.42f, cy - r * 0.14f)
+                            lineTo(cx, cy)
+                            lineTo(cx + r * 0.42f, cy - r * 0.14f)
                             close()
                         },
                         color = southColor.copy(alpha = 0.45f),
                         style = Fill
                     )
                 }
-
-                // Huruf N di bibir atas dial, tegak (tidak ikut rotasi jarum).
-                drawText(
-                    textLayoutResult = northLabel,
-                    topLeft = Offset(
-                        cx - northLabel.size.width / 2f,
-                        cy - ringRadius * 0.86f - northLabel.size.height / 2f
-                    )
-                )
             }
         }
     }

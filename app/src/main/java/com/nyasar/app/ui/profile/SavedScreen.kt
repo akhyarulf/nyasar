@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import com.nyasar.app.data.supabase.BrowseRepository
 import com.nyasar.app.ui.browse.PublicRouteCard
 import com.nyasar.app.ui.browse.shareRoute
 import com.nyasar.app.ui.components.LocalFeedScrollState
+import com.nyasar.app.ui.theme.LocalFeedCanvas
 import com.nyasar.app.ui.theme.NyasarSpacing
 
 /**
@@ -64,7 +66,7 @@ fun SavedEmbedded(
     // list the instant Saved is opened — no restart, no manual refresh.
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refresh() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(LocalFeedCanvas.current)) {
         when (val s = state) {
             is SavedViewModel.SavedState.Loading -> CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center)

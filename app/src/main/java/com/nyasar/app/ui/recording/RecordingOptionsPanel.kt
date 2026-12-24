@@ -66,12 +66,9 @@ fun RecordingOptionsPanel(
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth()) {
-        // Garis pemisah tipis dari baris kontrol di atasnya: panel ini
-        // lapisan yang bisa dibuka-tutup, bukan bagian dari tombol rekam.
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-        )
+        // Tanpa garis pemisah: baris opsi duduk langsung di kartu yang sama,
+        // seperti kartu feed — jarak vertikal yang memisahkan.
+        Spacer(Modifier.height(4.dp))
         RecordingOptionRow(
             icon = Icons.Default.Pause,
             title = stringResource(R.string.rec_options_auto_pause),
@@ -79,7 +76,6 @@ fun RecordingOptionsPanel(
             checked = autoPauseEnabled,
             onCheckedChange = onAutoPauseChange
         )
-        OptionDivider()
         RecordingOptionRow(
             icon = Icons.Default.ScreenLockPortrait,
             title = stringResource(R.string.rec_options_keep_screen_on),
@@ -87,7 +83,6 @@ fun RecordingOptionsPanel(
             checked = keepScreenOn,
             onCheckedChange = onKeepScreenOnChange
         )
-        OptionDivider()
         RecordingOptionRow(
             icon = Icons.Default.Route,
             title = stringResource(R.string.rec_options_off_route),
@@ -95,7 +90,6 @@ fun RecordingOptionsPanel(
             checked = offRouteAlertsEnabled,
             onCheckedChange = onOffRouteAlertsChange
         )
-        OptionDivider()
         // Pengaturan penuh (audio cue, GPS, data) tetap di layar Settings —
         // baris ini jalan pintasnya, sama seperti baris "Pengaturan" di sheet
         // referensi.
@@ -113,18 +107,10 @@ fun RecordingOptionsPanel(
             stringResource(R.string.rec_options_off_route_footnote),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
         )
         Spacer(Modifier.height(8.dp))
     }
-}
-
-@Composable
-private fun OptionDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(horizontal = 20.dp)
-    )
 }
 
 /**
@@ -144,7 +130,7 @@ private fun RecordingOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
@@ -187,7 +173,7 @@ private fun RecordingNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {

@@ -5,13 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import com.nyasar.app.R
 import com.nyasar.app.recording.GpsHealth
 import com.nyasar.app.recording.LocationProvider
@@ -86,12 +85,11 @@ fun RecordingStatusText(
         Text(
             animatedLabel,
             color = color,
-            // Tanpa padding samping: teks ini kini duduk langsung di pita
-            // kepala kartu (padding horizontal diatur pita), bukan lagi chip
-            // yang berdiri sendiri — 14dp samping membuatnya menjorok 28dp
-            // dari tepi kartu dan tidak sejajar dengan judul lain.
-            modifier = Modifier.padding(vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium
+            // Baris utama byline sesi: ukuran nama (14sp) dan tebal, supaya
+            // status terbaca sebagai judul kartu, bukan keterangan kecil.
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
         )
     }
 }

@@ -409,7 +409,7 @@ fun BrowseScreen(
                                 top = 8.dp,
                                 bottom = 16.dp
                             ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             // Filter chips row scrolls its own context; list
                             // items animate in with the shared stagger.
                             state = feedListState,
@@ -530,7 +530,7 @@ private fun BrowseNarrowingStrip(
             if (isNarrowed) {
                 TextButton(
                     onClick = onClear,
-                    contentPadding = PaddingValues(horizontal = NyasarSpacing.sm),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.heightIn(min = 32.dp)
                 ) {
                     Text(
@@ -605,7 +605,7 @@ private fun BrowseFeedSkeleton() {
             .fillMaxSize()
             .background(LocalFeedCanvas.current)
             .padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         repeat(3) { FeedSkeletonCard(alpha) }
     }
@@ -617,7 +617,7 @@ private fun FeedSkeletonCard(alpha: Float) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .clip(RoundedCornerShape(NyasarRadius.card))
             .background(LocalFeedCard.current)
     ) {
         Row(
@@ -711,7 +711,7 @@ internal fun PublicRouteCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .clip(RoundedCornerShape(NyasarRadius.card))
             .background(LocalFeedCard.current)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -1386,7 +1386,7 @@ private fun BrowseFilterSheet(
                 )
             }
             Spacer(Modifier.height(NyasarSpacing.lg))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { viewModel.clearAllFilters() },
                     modifier = Modifier.weight(1f)

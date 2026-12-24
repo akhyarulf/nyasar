@@ -861,7 +861,7 @@ fun RoutePreviewScreen(
             // --- same scrub→highlight camera link), just re-hosted here.
             AnimatedAppear(modifier = Modifier.align(Alignment.BottomCenter)) {
                 Surface(
-                    shape = RoundedCornerShape(NyasarRadius.lg),
+                    shape = RoundedCornerShape(NyasarRadius.card),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     tonalElevation = NyasarElevation.cardTonal,
                     shadowElevation = NyasarElevation.floatingShadow,

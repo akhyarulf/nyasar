@@ -163,7 +163,7 @@ fun ProfileStatsStrip(
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(NyasarRadius.lg),
+                shape = RoundedCornerShape(NyasarRadius.card),
                 color = LocalFeedCard.current,
                 modifier = Modifier.fillMaxWidth()
             ) {

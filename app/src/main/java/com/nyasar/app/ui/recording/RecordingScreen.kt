@@ -1917,10 +1917,10 @@ fun RecordingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
-                // Radius 18dp, lebih kecil dari kartu kontrol 24dp (bentuk
+                // Radius 16dp, lebih kecil dari kartu kontrol 24dp (bentuk
                 // kartu stat Strava). Tanpa bayangan — kartu duduk di atas peta
                 // yang sudah diredupkan, seperti kanvas feed.
-                shape = RoundedCornerShape(NyasarRadius.md),
+                shape = RoundedCornerShape(NyasarRadius.card),
                 color = LocalFeedCard.current,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {

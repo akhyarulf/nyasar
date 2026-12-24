@@ -606,7 +606,7 @@ private fun ActivityDetailContent(
             Box(
                 Modifier
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .clip(RoundedCornerShape(NyasarRadius.card))
             ) {
             NyasarMapView(
                 modifier = Modifier

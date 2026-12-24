@@ -578,7 +578,7 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .clip(RoundedCornerShape(NyasarRadius.card))
                     .background(LocalFeedCard.current)
             ) {
                 // Byline: avatar penerbit + nama + waktu terbit, lalu tombol tutup.
@@ -690,7 +690,7 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .clip(RoundedCornerShape(NyasarRadius.card))
                     .background(LocalFeedCard.current)
                     .pressScale(dockInteraction)
                     .clickable(
@@ -774,7 +774,7 @@ fun HomeScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(12.dp)
-                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .clip(RoundedCornerShape(NyasarRadius.card))
                     .background(LocalFeedCard.current)
                     .pressScale(pillInteraction)
                     .clickable(
@@ -1131,7 +1131,7 @@ private fun RouteRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .clip(RoundedCornerShape(NyasarRadius.card))
             .background(LocalFeedCard.current)
             .pressScale(rowInteraction)
             .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick)

@@ -49,6 +49,10 @@ object NyasarRadius {
     val sm: Dp = 14.dp
     val md: Dp = 18.dp
     val lg: Dp = 24.dp
+
+    /** Kartu feed dan kartu di atas peta: 16dp, sama dengan radius kartu
+     *  Strava (border_radius_xl). */
+    val card: Dp = 16.dp
     val xl: Dp = 32.dp
 
     /** Stadium-shaped containers (search bar, status pills) — half-height

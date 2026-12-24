@@ -267,7 +267,7 @@ private fun OfflineSummaryBanner(count: Int, previewNames: List<String>, onClick
             .fillMaxWidth()
             .pressScale(bannerInteraction)
             .clickable(interactionSource = bannerInteraction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(NyasarRadius.lg),
+        shape = RoundedCornerShape(NyasarRadius.card),
         color = LocalFeedCard.current
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -334,7 +334,7 @@ private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> 
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .clip(RoundedCornerShape(NyasarRadius.card))
             .background(LocalFeedCard.current)
             .pressScale(rowInteraction)
             .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick)

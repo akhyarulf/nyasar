@@ -258,8 +258,8 @@ private fun ActivityHistoryContent(
                                 // full-bleed now (map included), separated by
                                 // hairlines instead of floating in a margin.
                                 state = feedListState,
-                                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                             // itemsIndexed: indeks sudah tersedia, jadi delay
                             // stagger tidak perlu dicari ulang. Dulu tiap kartu
@@ -630,7 +630,7 @@ private fun ActivityCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .clip(RoundedCornerShape(NyasarRadius.card))
             .background(LocalFeedCard.current)
             .pressScale(cardInteraction)
             .clickable(

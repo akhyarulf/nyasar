@@ -1820,8 +1820,8 @@ fun RecordingScreen(
             Icon(
                 when (cameraMode) {
                     CameraFollowMode.FREE -> Icons.Outlined.LocationSearching
-                    CameraFollowMode.FOLLOW_NORTH_UP -> Icons.Filled.MyLocation
-                    CameraFollowMode.FOLLOW_HEADING -> Icons.Filled.Navigation
+                    CameraFollowMode.FOLLOW_NORTH_UP -> Icons.Outlined.MyLocation
+                    CameraFollowMode.FOLLOW_HEADING -> Icons.Outlined.Navigation
                 },
                 contentDescription = when (cameraMode) {
                     CameraFollowMode.FREE -> stringResource(R.string.recenter_free_cd)

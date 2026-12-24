@@ -41,7 +41,9 @@ fun RecordingStatusText(
     isAutoPaused: Boolean = false,
     gpsHealth: GpsHealth = GpsHealth.OK,
     gpsAccuracyMeters: Float? = null,
-    gpsProvider: LocationProvider? = null
+    gpsProvider: LocationProvider? = null,
+    /** True saat teks duduk di pita status berlatar primaryContainer. */
+    onBand: Boolean = false
 ) {
     val gpsDetail = listOfNotNull(
         gpsAccuracyMeters?.let { "±${it.roundToInt()} m" },
@@ -59,11 +61,11 @@ fun RecordingStatusText(
         // onSurfaceVariant, bukan outline: pita di kepala kartu berlatar
         // surfaceContainerHighest, dan outline terlalu pudar di atasnya —
         // "READY" terbaca abu-abu mati di screenshot perangkat.
-        status == RecordingStatus.IDLE -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.recording_status_ready)
+        status == RecordingStatus.IDLE -> (if (onBand) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) to stringResource(R.string.recording_status_ready)
         // Theme primary (not a hardcoded dark green): this Text sits on a tonal
         // Surface, so light mode gets the dark primary and dark mode the light
         // primary — 0xFF2E7D32 was near-invisible against the dark theme.
-        status == RecordingStatus.RECORDING -> MaterialTheme.colorScheme.primary to stringResource(R.string.recording_status_recording)
+        status == RecordingStatus.RECORDING -> (if (onBand) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary) to stringResource(R.string.recording_status_recording)
         status == RecordingStatus.PAUSED && isAutoPaused -> WarningAmber to stringResource(R.string.recording_status_auto_paused)
         status == RecordingStatus.PAUSED -> WarningAmber to stringResource(R.string.recording_status_paused)
         else -> MaterialTheme.colorScheme.outline to stringResource(R.string.recording_status_finished)

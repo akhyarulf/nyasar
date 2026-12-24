@@ -17,6 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.GpsNotFixed
+import androidx.compose.material.icons.outlined.GpsOff
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Layers
@@ -1215,10 +1219,10 @@ fun RecordingScreen(
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Outlined.Close,
+                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = stringResource(R.string.exit),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(32.dp)
                 )
                 // v0.9.3 affordance: while the session is live the back
                 // button asks first (exit-confirmation dialog below) — the
@@ -1929,43 +1933,40 @@ fun RecordingScreen(
                 // duduk di ujung kanan pita, bukan baris terpisah — jadi
                 // tidak ada lagi teks kecil menggantung sendirian.
                 val acquiringGps = userLatLng == null && !startStuck
-                // Byline sesi: lingkaran 40dp (ikon olahraga, atau ikon cari
-                // GPS saat belum ada fix), status sebagai baris utama, nama
-                // olahraga sebagai baris sekunder, tombol perluas di kanan.
-                // Tanpa pita berlatar — kartu cukup satu warna, seperti kartu
-                // feed.
-                val sessionSport = com.nyasar.app.recording.SportType.fromString(state.sportType)
-                val bandContent = if (acquiringGps) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface
-                Row(
+                val gpsIcon = when {
+                    acquiringGps -> Icons.Outlined.LocationSearching
+                    state.gpsHealth == com.nyasar.app.recording.GpsHealth.LOST -> Icons.Outlined.GpsOff
+                    state.gpsHealth == com.nyasar.app.recording.GpsHealth.WEAK -> Icons.Outlined.GpsNotFixed
+                    else -> Icons.Outlined.GpsFixed
+                }
+                val bandColor = MaterialTheme.colorScheme.onPrimaryContainer
+                // Pita status selebar kartu di bagian atas (bentuk kartu
+                // Strava): latar primaryContainer, ikon GPS + status di
+                // tengah, tombol perluas di ujung kanan.
+                Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(40.dp)
+                    Row(
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(start = 44.dp, end = 44.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (sessionSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
-                                    Icons.Outlined.LocationSearching else sessionSport.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                        Icon(
+                            gpsIcon,
+                            contentDescription = null,
+                            tint = bandColor,
+                            modifier = Modifier.size(18.dp)
+                        )
                         if (acquiringGps) {
                             Text(
                                 stringResource(R.string.gps_searching),
-                                color = bandContent,
+                                color = bandColor,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1975,27 +1976,25 @@ fun RecordingScreen(
                                 state.isAutoPaused,
                                 state.gpsHealth,
                                 state.gpsAccuracyMeters,
-                                state.gpsProvider
+                                state.gpsProvider,
+                                onBand = true
                             )
                         }
-                        Text(
-                            stringResource(sessionSport.labelRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
                     val expandInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { statsExpanded = true },
-                        modifier = Modifier.size(40.dp).pressScale(expandInteraction),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp)
+                            .size(40.dp)
+                            .pressScale(expandInteraction),
                         interactionSource = expandInteraction
                     ) {
                         Icon(
                             Icons.Outlined.OpenInFull,
                             contentDescription = stringResource(R.string.expand_stats_cd),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = bandColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -2004,12 +2003,12 @@ fun RecordingScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BigStatBlock(
                         formatDuration(state.elapsedTimeMs),
-                        stringResource(R.string.stat_duration),
+                        stringResource(R.string.recording_time),
                         modifier = Modifier.weight(1f)
                     )
                     BigStatBlock(
@@ -2583,14 +2582,10 @@ private fun BigStatBlock(
         }
         Spacer(Modifier.height(3.dp))
         Text(
-            // Label huruf kapital + tracking lebar: baris label jadi tipis dan
-            // seragam, jadi bobot visual hanya dimiliki angka.
-            label.uppercase(),
-            // Tracking 0.6sp (dari 0.9): "ELEVATION GAIN (M)" adalah label
-            // terpanjang di baris ini, dan di 11sp + 0.9sp ia nyaris selebar
-            // kolomnya — di layar 320dp atau font scale besar ia akan
-            // terpotong elipsis.
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
+            // Label Title Case biasa, seperti kartu Strava: bobot visual
+            // sepenuhnya milik angka.
+            label,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -2611,7 +2606,7 @@ private fun ControlCircle(
     onClick: () -> Unit,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 64.dp,
+    size: Dp = 56.dp,
     label: String? = null,
     content: @Composable () -> Unit
 ) {
@@ -2682,7 +2677,7 @@ private fun HeroControl(
         FilledIconButton(
             onClick = onClick,
             modifier = Modifier
-                .size(88.dp)
+                .size(80.dp)
                 // Bayangan dilepas dari tombol lain: aksen oranye ini harus
                 // terbaca "melayang" di atas sheet, bukan menempel rata.
                 .shadow(elevation = 10.dp, shape = CircleShape)
@@ -2695,11 +2690,12 @@ private fun HeroControl(
             colors = IconButtonDefaults.filledIconButtonColors(
                 // Aksen rekam, bukan `primary`: sage di atas kartu gelap
                 // terbaca sebagai tombol nonaktif (lihat RecordAccent).
+                // Ikon putih di atas oranye, seperti tombol utama Strava.
                 containerColor = com.nyasar.app.ui.theme.RecordAccent,
-                contentColor = com.nyasar.app.ui.theme.OnRecordAccent
+                contentColor = Color.White
             )
         ) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(38.dp))
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(34.dp))
         }
         if (label != null) {
             Spacer(Modifier.height(6.dp))
@@ -2829,18 +2825,19 @@ private fun RecordingControls(
                         onClick = onShowSportFilter
                     )
                 ) {
+                    // Tombol olahraga gaya Strava: lingkaran sisi 56dp;
+                    // saat olahraga dipilih ia berwarna aksen rekam lembut
+                    // dengan lencana centang kecil di ujung atas.
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(56.dp)
                             .pressScale(sportInteraction)
                             .clip(CircleShape)
-                            // Tint tipis, bukan solid 80%: bobotnya jadi
-                            // setara tombol sisi kanan dan tidak bersaing
-                            // dengan tombol utama di tengah. Alpha 0.13:
-                            // 0.10 membuat tombol ini terbaca *disabled*,
-                            // bukan sekunder — ikonnya kini `primary` penuh
-                            // supaya afinitas "pilih olahraga" kembali.
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+                            .background(
+                                if (sportType == com.nyasar.app.recording.SportType.UNSPECIFIED)
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+                                else com.nyasar.app.ui.theme.RecordAccent.copy(alpha = 0.20f)
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         AnimatedContent(
@@ -2863,12 +2860,32 @@ private fun RecordingControls(
                                 if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED) Icons.Outlined.Add
                                 else animatedSport.icon,
                                 contentDescription = stringResource(R.string.select_sport_cd),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp)
+                                tint = if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                else com.nyasar.app.ui.theme.RecordAccent,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
+                        if (sportType != com.nyasar.app.recording.SportType.UNSPECIFIED) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 2.dp, end = 2.dp)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(com.nyasar.app.ui.theme.RecordAccent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     AnimatedContent(
                         targetState = sportType,
                         transitionSpec = {
@@ -2877,26 +2894,19 @@ private fun RecordingControls(
                         },
                         label = "sportLabel"
                     ) { animatedSport ->
-                        // Label olahraga sebagai tag datar, searah dengan tag
-                        // rute di kartu Jelajah: tinggi 24dp, sudut 6dp.
-                        Box(
-                            modifier = Modifier
-                                .widthIn(max = 104.dp)
-                                .height(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .padding(horizontal = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                stringResource(animatedSport.labelRes),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        // Label olahraga teks polos di bawah tombol, seperti
+                        // "Berlari" pada layar rekam Strava.
+                        Text(
+                            stringResource(animatedSport.labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
+                                FontWeight.Normal else FontWeight.SemiBold,
+                            color = if (animatedSport == com.nyasar.app.recording.SportType.UNSPECIFIED)
+                                MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 104.dp)
+                        )
                     }
                 }
                 
@@ -2928,7 +2938,7 @@ private fun RecordingControls(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(56.dp)
                             .pressScale(addRouteInteraction)
                             .clip(CircleShape)
                             // Nada redup (permukaan tertinggi dengan alpha 0.55,
@@ -2942,10 +2952,10 @@ private fun RecordingControls(
                             Icons.Outlined.Route,
                             contentDescription = stringResource(R.string.pick_route_cd),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.add_route_label),
                         style = MaterialTheme.typography.labelSmall,

@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,18 @@ val AccentBlue = Color(0xFF2979FF) // GPS/location markers
 // yang di app ini berarti peringatan, bukan ajakan.
 val RecordAccent = Color(0xFFFF6B2C)
 val OnRecordAccent = Color(0xFF1C1006)
+
+// Kanvas feed Jelajah: abu hangat di mode terang, hitam pekat di mode gelap.
+// Kartu rute duduk di atas kanvas ini, jadi kartu terbaca sebagai satu utuh
+// tanpa garis pemisah. Sengaja bukan `background` aplikasi: layar lain tetap
+// memakai latar semula.
+val FeedCanvasLight = Color(0xFFF2F2F0)
+val FeedCanvasDark = Color(0xFF000000)
+val FeedCardLight = Color(0xFFFFFFFF)
+val FeedCardDark = Color(0xFF141413)
+
+val LocalFeedCanvas = staticCompositionLocalOf { FeedCanvasLight }
+val LocalFeedCard = staticCompositionLocalOf { FeedCardLight }
 
 private val LightColors = lightColorScheme(
     primary = NyasarGreen,
@@ -149,7 +162,11 @@ fun NyasarTheme(
             1f
         ) == 0f
     }
-    CompositionLocalProvider(LocalNyasarMotionEnabled provides !reducedMotion) {
+    CompositionLocalProvider(
+        LocalNyasarMotionEnabled provides !reducedMotion,
+        LocalFeedCanvas provides if (darkTheme) FeedCanvasDark else FeedCanvasLight,
+        LocalFeedCard provides if (darkTheme) FeedCardDark else FeedCardLight
+    ) {
         MaterialTheme(
             colorScheme = colors,
             typography = NyasarTypography,

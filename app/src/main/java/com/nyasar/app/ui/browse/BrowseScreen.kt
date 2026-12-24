@@ -74,13 +74,13 @@ import com.nyasar.app.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.gotrue.auth
 import com.nyasar.app.recording.SportType
 import com.nyasar.app.ui.components.AuthorAvatar
-import com.nyasar.app.ui.components.DifficultyChip
 import com.nyasar.app.ui.components.EmptyState
 import com.nyasar.app.ui.components.LocalFeedScrollState
 import com.nyasar.app.ui.components.NyasarTabHeader
 import com.nyasar.app.ui.components.StaticMapPreview
-import com.nyasar.app.ui.components.TrailTypeChip
 import com.nyasar.app.ui.components.pressScale
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarControl
 import com.nyasar.app.ui.theme.NyasarElevation
 import com.nyasar.app.ui.theme.NyasarRadius
@@ -184,8 +184,10 @@ fun BrowseScreen(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             NyasarTabHeader(
+                containerColor = LocalFeedCanvas.current,
                 // Brand-first header, like the reference feed: the bottom bar
                 // already labels this tab, so repeating "Jelajah Rute" up here
                 // only competed with the logo chip. The wordmark makes the top
@@ -398,10 +400,16 @@ fun BrowseScreen(
                         }
                         CompositionLocalProvider(LocalFeedScrollState provides feedListState) {
                         LazyColumn(
-                            // Full-bleed feed rows: the map and the hairlines
-                            // run edge to edge, so the list itself carries no
-                            // side padding — only a bottom gap.
-                            contentPadding = PaddingValues(bottom = 16.dp),
+                            // Kartu duduk di atas kanvas redup: margin samping
+                            // 12dp dan jarak antar kartu 12dp. Peta tetap lebar
+                            // penuh, tetapi DI DALAM kartu yang dipotong sudut.
+                            contentPadding = PaddingValues(
+                                start = 12.dp,
+                                end = 12.dp,
+                                top = 8.dp,
+                                bottom = 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                             // Filter chips row scrolls its own context; list
                             // items animate in with the shared stagger.
                             state = feedListState,
@@ -592,17 +600,28 @@ private fun BrowseFeedSkeleton() {
         ),
         label = "feedSkeletonAlpha"
     )
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(LocalFeedCanvas.current)
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         repeat(3) { FeedSkeletonCard(alpha) }
     }
 }
 
 @Composable
 private fun FeedSkeletonCard(alpha: Float) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .background(LocalFeedCard.current)
+    ) {
         Row(
-            Modifier.padding(NyasarSpacing.lg),
+            Modifier.padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SkeletonShape(Modifier.size(40.dp), CircleShape, alpha)
@@ -618,7 +637,28 @@ private fun FeedSkeletonCard(alpha: Float) {
             RoundedCornerShape(NyasarRadius.xs),
             alpha
         )
+        Spacer(Modifier.height(NyasarSpacing.sm))
+        Row(
+            Modifier.padding(horizontal = NyasarSpacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            repeat(2) {
+                SkeletonShape(Modifier.width(56.dp).height(24.dp), RoundedCornerShape(6.dp), alpha)
+            }
+        }
+        Spacer(Modifier.height(NyasarSpacing.sm))
+        SkeletonShape(
+            Modifier.padding(horizontal = NyasarSpacing.lg).fillMaxWidth(0.7f).height(12.dp),
+            RoundedCornerShape(NyasarRadius.xs),
+            alpha
+        )
         Spacer(Modifier.height(NyasarSpacing.md))
+        SkeletonShape(
+            Modifier.fillMaxWidth().aspectRatio(1080f / 640f),
+            RoundedCornerShape(0.dp),
+            alpha
+        )
+        Spacer(Modifier.height(14.dp))
         Row(
             Modifier.padding(horizontal = NyasarSpacing.lg).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
@@ -631,12 +671,6 @@ private fun FeedSkeletonCard(alpha: Float) {
                 }
             }
         }
-        Spacer(Modifier.height(NyasarSpacing.md))
-        SkeletonShape(
-            Modifier.fillMaxWidth().aspectRatio(1080f / 640f),
-            RoundedCornerShape(0.dp),
-            alpha
-        )
         Spacer(Modifier.height(NyasarSpacing.md))
     }
 }
@@ -672,18 +706,16 @@ internal fun PublicRouteCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    // Feed row, not a card: hairline on top, full-bleed map, no rounded inset
-    // frame. The rounded card with 16dp margins made every route look like an
-    // equal-weight widget; a feed entry earns its emphasis from the map and
-    // the numbers, not from a container.
+    // Kartu di atas kanvas redup: rute terbaca sebagai satu kartu utuh,
+    // sudut 24dp, tanpa garis pemisah. Peta tetap lebar penuh DI DALAM kartu.
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .background(LocalFeedCard.current)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Column {
             // ── Reference-feed order: (1) publisher byline, (2) route name,
             // (3) description, (4) stat row, (5) full-bleed map, then the
@@ -697,9 +729,9 @@ internal fun PublicRouteCard(
                 // ~11dp inside the card's edge — it looked like it had drifted.
                 Modifier.padding(
                     start = NyasarSpacing.lg,
-                    end = NyasarSpacing.md,
-                    top = NyasarSpacing.md,
-                    bottom = NyasarSpacing.md
+                    end = 10.dp,
+                    top = 14.dp,
+                    bottom = 4.dp
                 ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -720,7 +752,7 @@ internal fun PublicRouteCard(
                     )
                     Text(
                         feedTimestamp(route.createdAt),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -760,85 +792,79 @@ internal fun PublicRouteCard(
                     )
                 }
 
-                // (2b) Route attributes: difficulty, trail shape, sport. They
-                //     describe the ROUTE, so they sit with its name instead of
-                //     crowding the author byline. Own line also means long
-                //     names can no longer push the chips off-screen (the
-                //     reason they were moved up to the byline before).
+                // (2b) Atribut rute sebagai tag datar: kesulitan dan bentuk
+                //     jalur. Ikon olahraga pindah ke baris metrik di bawah,
+                //     jadi tidak ada ikon yang muncul dua kali.
                 val diffChip = route.difficulty
                     ?.let { BrowseRepository.DifficultyFilter.fromWire(it) }
                 val trailChip = route.trailType
                     ?.let { BrowseRepository.TrailTypeFilter.fromWire(it) }
-                // Sport icon only when the publisher actually picked a sport —
-                // the old render drew HelpOutline ("?") for the UNSPECIFIED
-                // default, which read as a broken glyph on every fresh card.
-                val sport = SportType.fromString(route.sportType)
-                    .takeIf { it != SportType.UNSPECIFIED }
-                val hasMeta = diffChip != null || trailChip != null || sport != null
-                if (hasMeta) {
+                val hasTags = diffChip != null || trailChip != null
+                if (hasTags) {
                     Spacer(Modifier.height(NyasarSpacing.sm))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.xs)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         diffChip?.let { chip ->
-                            DifficultyChip(label = stringResource(chip.labelRes), wire = chip.wire)
+                            FlatTag(stringResource(chip.labelRes))
                         }
                         trailChip?.let { chip ->
-                            TrailTypeChip(label = stringResource(chip.labelRes))
-                        }
-                        sport?.let {
-                            Icon(
-                                imageVector = it.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            FlatTag(stringResource(chip.labelRes))
                         }
                     }
                 }
 
-                // (3) Description (Strava shows it right under the name).
+                // (2c) Baris metrik — ikon olahraga + jarak + elevasi + waktu
+                //      dalam satu baris abu-abu, seperti ringkasan aktivitas
+                //      di feed referensi. Angka detail pindah ke bawah peta.
+                //      Ikon hanya muncul saat olahraga dipilih; jangan gambar
+                //      "?" untuk nilai UNSPECIFIED.
+                val sport = SportType.fromString(route.sportType)
+                    .takeIf { it != SportType.UNSPECIFIED }
+                Spacer(Modifier.height(NyasarSpacing.sm))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
+                ) {
+                    sport?.let {
+                        Icon(
+                            imageVector = it.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        "%.1f km".format(route.distanceMeters / 1000.0),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        route.elevationGainM?.let { "+${it.roundToInt()} m" } ?: "—",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        route.movingTimeMs?.takeIf { ms -> ms > 0 }
+                            ?.let { ms -> formatCardDuration(ms) } ?: "—",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+
+                // (3) Deskripsi, maksimal dua baris.
                 route.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                    Spacer(Modifier.height(if (hasMeta) NyasarSpacing.sm else NyasarSpacing.xs))
+                    Spacer(Modifier.height(NyasarSpacing.sm))
                     Text(
                         desc,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-            // (4) Stat row — reference feed anatomy: small quiet label above,
-            //     numbers much larger and heavier below. Three equal columns,
-            //     every one of them left-aligned: pushing the last block to the
-            //     right margin made "Time" look like a separate, unrelated
-            //     block and left a hole in the middle of the row.
-                Spacer(Modifier.height(NyasarSpacing.md))
-                // Explicit gutters on top of the equal thirds: with smaller
-                // values the columns otherwise read as one run of numbers.
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
-                ) {
-                    StatTile(
-                        label = stringResource(R.string.stat_distance),
-                        value = "%.1f km".format(route.distanceMeters / 1000.0),
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        label = stringResource(R.string.browse_stat_elev_gain),
-                        value = route.elevationGainM?.let { "+${it.roundToInt()} m" } ?: "—",
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatTile(
-                        // Short label: "Moving time" is the longest of the
-                        // three and ellipsises on a 320dp-wide card.
-                        label = stringResource(R.string.browse_stat_time),
-                        value = route.movingTimeMs?.takeIf { ms -> ms > 0 }
-                            ?.let { ms -> formatCardDuration(ms) } ?: "—",
-                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -862,12 +888,40 @@ internal fun PublicRouteCard(
                     .aspectRatio(1080f / 640f)
             )
 
-            // (6) Action row — hairline, then three glyphs evenly spread
-            //     across the full width at full-strength onSurface. The old
-            //     row huddled 20dp muted icons inside text buttons, so the
-            //     footer read as a toolbar instead of a feed footer. Counts
-            //     stay beside their glyph so the number is still visible.
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            // (5b) Blok angka — tiga kolom sejajar di bawah peta, seperti
+            //      anatomi feed referensi: label kecil di atas, angka besar
+            //      tebal di bawah. Padding 16dp mengikuti tepi teks kartu.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = NyasarSpacing.lg,
+                        end = NyasarSpacing.lg,
+                        top = 14.dp,
+                        bottom = 2.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
+            ) {
+                StatTile(
+                    label = stringResource(R.string.stat_distance),
+                    value = "%.1f km".format(route.distanceMeters / 1000.0),
+                    modifier = Modifier.weight(1f)
+                )
+                StatTile(
+                    label = stringResource(R.string.browse_stat_elev_gain),
+                    value = route.elevationGainM?.let { "+${it.roundToInt()} m" } ?: "—",
+                    modifier = Modifier.weight(1f)
+                )
+                StatTile(
+                    label = stringResource(R.string.browse_stat_time),
+                    value = route.movingTimeMs?.takeIf { ms -> ms > 0 }
+                        ?.let { ms -> formatCardDuration(ms) } ?: "—",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // (6) Baris aksi — hanya ikon, tanpa garis pemisah. Suka dan
+            //     komentar berbagi sisi kiri, bagikan di ujung kanan.
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = NyasarSpacing.md, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -905,6 +959,27 @@ internal fun PublicRouteCard(
                 )
             }
         }
+    }
+}
+
+/** Label datar untuk atribut rute: tinggi 24dp, sudut 6dp, tanpa bingkai. */
+@Composable
+private fun FlatTag(text: String) {
+    Box(
+        Modifier
+            .height(24.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 
@@ -950,28 +1025,24 @@ private fun SaveBadge(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val well = if (saved) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    // Tanpa lingkaran latar: ikon simpan duduk tenang di kanan byline dan
+    // hanya berubah warna saat rute tersimpan.
     val glyph = if (saved) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurface
+        MaterialTheme.colorScheme.onSurfaceVariant
     }
     Box(
         Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(well)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
             contentDescription = stringResource(if (saved) R.string.browse_saved else R.string.browse_save),
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(21.dp),
             tint = glyph
         )
     }

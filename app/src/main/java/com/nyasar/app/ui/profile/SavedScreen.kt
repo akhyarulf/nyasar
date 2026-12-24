@@ -82,15 +82,21 @@ fun SavedEmbedded(
                 if (s.routes.isEmpty()) {
                     SavedEmptyState(Modifier.align(Alignment.Center))
                 } else {
-                    // Same full-bleed feed rows as Jelajah (the card is
-                    // shared), so the list carries no side padding — the row
-                    // itself owns its 16dp text inset and its hairlines.
+                    // Kartu yang sama dengan Jelajah (sudut membulat, ada
+                    // margin), jadi di sini pun daftar memberi jarak samping
+                    // dan jarak antar kartu.
                     // Kartu memakai state ini untuk menunda boot snapshotter
                     // selama daftar masih di-scroll — sama seperti Explore.
                     val feedListState = rememberLazyListState()
                     CompositionLocalProvider(LocalFeedScrollState provides feedListState) {
                     LazyColumn(
-                        contentPadding = PaddingValues(bottom = NyasarSpacing.lg),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 12.dp,
+                            bottom = NyasarSpacing.lg
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         state = feedListState,
                         modifier = Modifier.fillMaxSize()
                     ) {

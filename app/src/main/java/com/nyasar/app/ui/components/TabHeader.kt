@@ -52,13 +52,14 @@ import com.nyasar.app.R
 fun NyasarTabHeader(
     title: String,
     actions: @Composable () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface
 ) {
     // Seamless with the page, not a band: the reference app's headers sit on
     // the same near-black canvas as the feed, and the hairline below does all
     // the separating. A lighter header strip was the single biggest reason
     // the four tabs looked like a "dashboard" instead of a feed.
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier) {
+    Surface(color = containerColor, modifier = modifier) {
         Column {
             Box(
                 Modifier

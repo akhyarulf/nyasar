@@ -900,16 +900,11 @@ object ShareCardGenerator {
     }
 
     /**
-     * Inter typefaces for native Canvas text rendering.
-     * Loaded ON via ResourcesCompat.getFont and cached — never re-read per render.
+     * Roboto (font sistem Android) untuk teks Canvas, sama dengan teks UI.
      */
-    private fun interRegular(context: android.content.Context): Typeface =
-        _interRegular ?: ResourcesCompat.getFont(context, com.nyasar.app.R.font.inter_regular)
-            ?.also { _interRegular = it } ?: Typeface.DEFAULT
+    private fun interRegular(context: android.content.Context): Typeface = Typeface.DEFAULT
 
-    private fun interBold(context: android.content.Context): Typeface =
-        _interBold ?: ResourcesCompat.getFont(context, com.nyasar.app.R.font.inter_bold)
-            ?.also { _interBold = it } ?: Typeface.DEFAULT_BOLD
+    private fun interBold(context: android.content.Context): Typeface = Typeface.DEFAULT_BOLD
 
     private var _interRegular: Typeface? = null
     private var _interBold: Typeface? = null

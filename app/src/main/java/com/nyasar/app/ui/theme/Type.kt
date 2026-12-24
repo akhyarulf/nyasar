@@ -2,15 +2,16 @@ package com.nyasar.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.nyasar.app.R
 
 /**
- * Inter font family for Nyasar — imported from Inter v4.1 static TTF files.
- * Weights used: Regular (400), Medium (500), SemiBold (600), Bold (700).
+ * Font UI Nyasar: Roboto, font sistem Android (FontFamily.SansSerif).
+ * Mengikuti Strava yang memakai Roboto untuk teks antarmukanya. Font merek
+ * Strava (Boathouse) tidak dipakai karena berlisensi milik Strava.
+ *
+ * Bobot yang dipakai: Regular (400), Medium (500), SemiBold (600), Bold (700).
  *
  * Typography rationale:
  * - display/headline styles use Bold weight so big stat numbers
@@ -29,7 +30,7 @@ import com.nyasar.app.R
  *    sit in one card without the card feeling like a poster. Big type is now
  *    reserved for the places that earn it: the live recording timer and
  *    display-size numbers in activity summaries.
- * 2. Tracking goes negative on titles and ~zero on body. Inter is drawn for
+ * 2. Tracking goes negative on titles and ~zero on body. Roboto is drawn for
  *    UI text; adding +0.25 / +0.5sp on top of it (Material's old default for
  *    Roboto) is what gave small labels that loose, slightly off look. Titles
  *    get a little negative tracking so long route names hold together, small
@@ -39,12 +40,7 @@ import com.nyasar.app.R
  * Hierarchy should come from colour and weight (quiet onSurfaceVariant labels
  * over bold values), not from making every element larger.
  */
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
-)
+val NyasarFontFamily = FontFamily.SansSerif
 
 /**
  * Feed stat number. Material's name-based scale has no slot between
@@ -55,7 +51,7 @@ val InterFontFamily = FontFamily(
  * small enough that three values sit comfortably on one line.
  */
 val NyasarStatValue = TextStyle(
-    fontFamily = InterFontFamily,
+    fontFamily = NyasarFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 17.sp,
     lineHeight = 22.sp,
@@ -65,21 +61,21 @@ val NyasarStatValue = TextStyle(
 val NyasarTypography = Typography(
     // --- Display / Headline: stat numbers ---
     displayLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 48.sp,
         lineHeight = 54.sp,
         letterSpacing = (-0.5).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 38.sp,
         lineHeight = 44.sp,
         letterSpacing = (-0.4).sp
     ),
     displaySmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
@@ -87,21 +83,21 @@ val NyasarTypography = Typography(
     ),
     // --- Headline: section headers, live values ---
     headlineLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 27.sp,
         lineHeight = 33.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 23.sp,
         lineHeight = 29.sp,
         letterSpacing = (-0.25).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 21.sp,
         lineHeight = 26.sp,
@@ -109,21 +105,21 @@ val NyasarTypography = Typography(
     ),
     // --- Title: card/section titles ---
     titleLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = (-0.1).sp
     ),
     titleSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
@@ -131,21 +127,21 @@ val NyasarTypography = Typography(
     ),
     // --- Body: readable text ---
     bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 23.sp,
         letterSpacing = 0.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -153,21 +149,21 @@ val NyasarTypography = Typography(
     ),
     // --- Label: small UI labels / chips ---
     labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.05.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = NyasarFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp,

@@ -77,10 +77,8 @@ fun ElevationProfile(
     val tooltipBg = MaterialTheme.colorScheme.inverseSurface
     val tooltipText = MaterialTheme.colorScheme.inverseOnSurface
 
-    val context = LocalContext.current
-    val interTypeface: Typeface = remember {
-        ResourcesCompat.getFont(context, R.font.inter_regular) ?: Typeface.DEFAULT
-    }
+    // Roboto sistem, sama dengan teks UI.
+    val interTypeface: Typeface = Typeface.DEFAULT
 
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
 

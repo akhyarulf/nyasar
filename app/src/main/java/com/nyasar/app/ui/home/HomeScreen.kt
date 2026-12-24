@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -275,17 +276,87 @@ fun HomeScreen(
         // screen name ("Maps"/"Peta") — not the app name, which already lives
         // in the launcher/splash (user feedback 2026-09). The header search
         // action still opens the route sheet; no separate floating pill.
-        com.nyasar.app.ui.components.NyasarTabHeader(
-            modifier = Modifier.align(Alignment.TopCenter),
-            title = stringResource(R.string.nav_map),
-            actions = {
-                com.nyasar.app.ui.components.TabHeaderAction(
-                    icon = Icons.Default.Search,
-                    contentDescription = stringResource(R.string.search_route),
+        // --- TOP: kolom cari pil mengambang di atas peta (bentuk Strava). ---
+        // Peta adalah layar penuh, jadi tidak ada header solid: kolom cari
+        // berbentuk pil kartu feed, duduk di atas peta. Ketuk = buka sheet
+        // daftar rute, sama seperti ikon cari sebelumnya.
+        val searchPillInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPaddingCompat()
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp)
+                .fillMaxWidth()
+                .height(48.dp)
+                .pressScale(searchPillInteraction)
+                .clickable(
+                    interactionSource = searchPillInteraction,
+                    indication = null,
                     onClick = { showRoutesSheet = true }
+                ),
+            shape = RoundedCornerShape(NyasarRadius.pill),
+            color = LocalFeedCard.current,
+            tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
+            shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
+            border = BorderStroke(
+                com.nyasar.app.ui.theme.NyasarControl.hairline,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            )
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = stringResource(R.string.search_route),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.route_search_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
             }
-        )
+        }
+
+        // Baris chip kategori di bawah kolom cari (bentuk Strava): chip
+        // "Jelajah peta" menggantikan tombol bulat Explore di kolom kanan,
+        // chip "Library" membuka sheet daftar rute.
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPaddingCompat()
+                .padding(start = 12.dp, end = 12.dp, top = 68.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MapFilterChip(
+                icon = Icons.Default.Explore,
+                label = stringResource(R.string.explore_map_cd),
+                selected = exploreEnabled,
+                onClick = {
+                    viewModel.toggleExplore()
+                    if (!exploreEnabled) {
+                        mapInstance?.let { map ->
+                            runCatching { map.projection.visibleRegion.latLngBounds }
+                                .getOrNull()
+                                ?.let { viewModel.onMapCameraIdle(it) }
+                        }
+                    }
+                }
+            )
+            MapFilterChip(
+                icon = Icons.AutoMirrored.Filled.List,
+                label = stringResource(R.string.library),
+                onClick = { showRoutesSheet = true }
+            )
+        }
 
         importError?.let {
             // Toast-style banners share one recipe now: shared radius token
@@ -299,7 +370,8 @@ fun HomeScreen(
                     // (header = status-bar inset + 40dp chip + 10+10 padding
                     // + 1dp hairline; +8dp breathing gap).
                     modifier = Modifier
-                        .padding(top = 72.dp, start = 16.dp, end = MapTopBannerEndPadding),
+                        .statusBarsPaddingCompat()
+                        .padding(top = 114.dp, start = 16.dp, end = MapTopBannerEndPadding),
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.sm)
                 ) {
@@ -330,7 +402,8 @@ fun HomeScreen(
                     // Below the header bar (header ~64dp + gap): no overlap
                     // with the header, and nothing else floats here anymore.
                     modifier = Modifier
-                        .padding(top = 72.dp, start = 16.dp, end = MapTopBannerEndPadding)
+                        .statusBarsPaddingCompat()
+                        .padding(top = 114.dp, start = 16.dp, end = MapTopBannerEndPadding)
                         .pressScale(bannerInteraction)
                         .clickable(
                             interactionSource = bannerInteraction,
@@ -364,7 +437,8 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 72.dp, start = 16.dp, end = MapTopBannerEndPadding),
+                    .statusBarsPaddingCompat()
+                    .padding(top = 114.dp, start = 16.dp, end = MapTopBannerEndPadding),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(NyasarRadius.sm)
             ) {
@@ -381,7 +455,8 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 72.dp),
+                    .statusBarsPaddingCompat()
+                    .padding(top = 114.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(NyasarRadius.sm)
             ) {
@@ -403,31 +478,10 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // (entrance animation lives on each RoundIconButton below —
-            // staggered fade-and-rise, same family as banners/cards)
-            // Jelajah peta ON/OFF. Menyalakannya langsung memakai kamera yang
-            // sedang terlihat — camera-idle hanya terpicu saat peta DIGERAKKAN,
-            // jadi tanpa dorongan awal ini peta akan kosong sampai pengguna
-            // pan/zoom, padahal dia baru saja menekan tombolnya.
-            RoundIconButton(
-                icon = Icons.Default.Explore,
-                contentDescription = stringResource(R.string.explore_map_cd),
-                tint = if (exploreEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                onClick = {
-                    viewModel.toggleExplore()
-                    if (!exploreEnabled) {
-                        mapInstance?.let { map ->
-                            runCatching { map.projection.visibleRegion.latLngBounds }
-                                .getOrNull()
-                                ?.let { viewModel.onMapCameraIdle(it) }
-                        }
-                    }
-                }
-            )
             // Empat aksi sekunder jadi SATU klaster: satu permukaan membulat
             // dengan pemisah rambut, bukan empat lingkaran yang masing-masing
-            // membawa shadow sendiri. Explore tetap terpisah di atasnya karena
-            // ia menunjukkan keadaan (aktif/tidak), bukan sekadar aksi.
+            // membawa shadow sendiri. Toggle Explore kini hidup sebagai chip
+            // di baris atas peta, sebaris dengan kolom cari.
             com.nyasar.app.ui.components.MapControlCluster {
                 com.nyasar.app.ui.components.MapControlItem(
                     icon = Icons.Default.Layers,
@@ -475,7 +529,7 @@ fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPaddingCompat()
-                .padding(end = 16.dp, top = 72.dp)
+                .padding(end = 16.dp, top = 114.dp)
                 .size(48.dp)
         )
 
@@ -622,6 +676,65 @@ fun HomeScreen(
 
         // Zoom +/- removed per feedback — recenter + pinch-to-zoom cover
         // this, the buttons were just extra clutter.
+
+        // --- Dock bawah: pegangan + judul "Rute" (bentuk bottom sheet Strava).
+        // Tampil hanya saat tidak ada kartu rute terpilih, rekaman aktif, atau
+        // status jelajah. Ketuk = buka sheet daftar rute. ---
+        val recordingLive = recordingUiState.status == RecordingStatus.RECORDING ||
+            recordingUiState.status == RecordingStatus.PAUSED
+        val exploreStatusShowing = exploreEnabled && (exploreLoading || exploreNotice != null)
+        if (exploreDetail == null && !recordingLive && !exploreStatusShowing) {
+            val dockInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(NyasarRadius.lg))
+                    .background(LocalFeedCard.current)
+                    .pressScale(dockInteraction)
+                    .clickable(
+                        interactionSource = dockInteraction,
+                        indication = null,
+                        onClick = { showRoutesSheet = true }
+                    )
+                    .padding(top = 10.dp, bottom = 12.dp)
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .width(36.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Hiking,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        stringResource(R.string.routes_dock_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        stringResource(R.string.routes_dock_count, routes.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 
         // --- BOTTOM: live recording pill (tap = back into the session) ---
         // AnimatedContent between hidden/shown so the pill slides up/fades
@@ -1119,6 +1232,43 @@ private fun RouteRow(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Chip kategori di baris atas peta (bentuk chip filter Strava): tinggi
+ *  36dp, pil, latar kartu feed; yang aktif memakai primaryContainer. */
+@Composable
+private fun MapFilterChip(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .height(36.dp)
+            .pressScale(interaction),
+        interactionSource = interaction,
+        shape = RoundedCornerShape(NyasarRadius.pill),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else LocalFeedCard.current,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
         }
     }
 }

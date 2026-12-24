@@ -834,6 +834,8 @@
     <!-- ── Browse rute publik (Fase 2 poin 3 — tab Home baru) ── -->
     <string name="nav_browse">Jelajah</string>
     <string name="nav_map">Peta</string>
+    <string name="routes_dock_title">Rute</string>
+    <string name="routes_dock_count">%1$d rute</string>
     <string name="nav_profile">Profil</string>
     <string name="profile_title">Profil</string>
     <string name="profile_tab_history">Riwayat</string>

@@ -832,6 +832,8 @@
     <!-- ── Browse public routes (Fase 2 point 3 — the new Home tab) ── -->
     <string name="nav_browse">Explore</string>
     <string name="nav_map">Map</string>
+    <string name="routes_dock_title">Routes</string>
+    <string name="routes_dock_count">%1$d routes</string>
     <string name="nav_profile">Profile</string>
     <string name="profile_title">Profile</string>
     <string name="profile_tab_history">History</string>

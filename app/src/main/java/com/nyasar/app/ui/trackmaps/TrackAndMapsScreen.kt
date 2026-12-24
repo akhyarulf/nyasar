@@ -1,16 +1,16 @@
 package com.nyasar.app.ui.trackmaps
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Hiking
@@ -20,6 +20,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyasar.app.R
@@ -28,7 +33,14 @@ import com.nyasar.app.ui.components.EmptyState
 import com.nyasar.app.ui.components.NyasarTabHeader
 import com.nyasar.app.ui.components.TabHeaderAction
 import com.nyasar.app.ui.components.pressScale
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarRadius
+import com.nyasar.app.ui.theme.NyasarSpacing
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * PART 2 — combined "Track & Peta" screen. Both sections read existing
@@ -36,7 +48,7 @@ import com.nyasar.app.ui.theme.NyasarRadius
  * via the same ViewModel) — nothing here owns or mutates route/offline-map
  * state, it's a read-only combined view.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TrackAndMapsScreen(
     viewModel: TrackAndMapsViewModel = viewModel(),
@@ -61,9 +73,12 @@ fun TrackAndMapsScreen(
     Column(
         Modifier
             .fillMaxSize()
+            .background(LocalFeedCanvas.current)
     ) {
-        // Unified tab header (same recipe as Maps/Explore/Profile).
+        // Unified tab header (same recipe as Maps/Explore/Profile). Header
+        // memakai warna kanvas supaya menyatu dengan daftar di bawahnya.
         NyasarTabHeader(
+            containerColor = LocalFeedCanvas.current,
             title = stringResource(R.string.library),
             actions = {
                 TabHeaderAction(
@@ -112,9 +127,15 @@ fun TrackAndMapsScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::setSearchQuery,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text(stringResource(R.string.search_track_hint)) },
-                singleLine = true
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                placeholder = { Text(stringResource(R.string.search_track_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(NyasarRadius.md),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
             )
         }
 
@@ -135,7 +156,18 @@ fun TrackAndMapsScreen(
             return@Column
         }
 
-        LazyColumn(Modifier.fillMaxSize()) {
+        // Kartu duduk di atas kanvas redup: margin samping 12dp, jarak
+        // antar kartu 12dp, tanpa garis pemisah.
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = 8.dp,
+                bottom = 16.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             if (state.filter != TrackAndMapsFilter.TRACK) {
                 item { SectionHeader(stringResource(R.string.offline_maps), onSeeAll = onOpenOfflineMaps) }
                 item {
@@ -180,7 +212,6 @@ fun TrackAndMapsScreen(
                                 onClick = { onOpenRoute(row.route.id) },
                                 onDeleteClick = { pendingDelete = row }
                             )
-                            HorizontalDivider()
                         }
                     }
                 }
@@ -212,7 +243,7 @@ fun TrackAndMapsScreen(
 @Composable
 private fun SectionHeader(title: String, onSeeAll: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -234,28 +265,175 @@ private fun OfflineSummaryBanner(count: Int, previewNames: List<String>, onClick
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
             .pressScale(bannerInteraction)
             .clickable(interactionSource = bannerInteraction, indication = null, onClick = onClick),
-        shape = RoundedCornerShape(NyasarRadius.sm),
-        tonalElevation = 2.dp
+        shape = RoundedCornerShape(NyasarRadius.lg),
+        color = LocalFeedCard.current
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Map,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (count == 0) {
-                    Text(stringResource(R.string.no_offline_maps), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.no_offline_maps),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text(
                         stringResource(R.string.download_area_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Text(stringResource(R.string.offline_count, count), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.offline_count, count),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text(
                         previewNames.joinToString(", "),
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> Unit) {
+    val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val locale = LocalConfiguration.current.locales[0]
+    val km = row.route.distanceMeters / 1000.0
+    val importedDate = SimpleDateFormat("d MMM yyyy", locale).format(Date(row.route.importedAtEpochMs))
+    val offlineLabel = when (row.hasOfflineCoverage) {
+        true -> "\u2713 " + stringResource(R.string.offline_ready)
+        false -> stringResource(R.string.offline_incomplete)
+        null -> stringResource(R.string.checking_status)
+    }
+    // Kartu di atas kanvas redup, sama seperti kartu di Jelajah: sudut 24dp,
+    // tanpa garis pemisah, dengan byline di atas dan tag datar di bawahnya.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(NyasarRadius.lg))
+            .background(LocalFeedCard.current)
+            .pressScale(rowInteraction)
+            .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick)
+    ) {
+        // Byline: lingkaran ikon + nama rute + tanggal impor, lalu tombol
+        // hapus di ujung kanan.
+        Row(
+            Modifier.padding(start = 16.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Hiking,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    row.route.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    importedDate,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            // Same affordance as Home's route list (spec §15: Delete is a
+            // required Route Library action) — tap opens the confirm
+            // dialog, never deletes directly.
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDeleteClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.delete_route_cd),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)) {
+            // Tag datar: status publikasi dan status peta offline.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                when (row.publishState) {
+                    PublishBadge.PUBLIC -> FlatTag(
+                        stringResource(R.string.status_published_public),
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    PublishBadge.PRIVATE -> FlatTag(
+                        stringResource(R.string.status_published_private),
+                        MaterialTheme.colorScheme.tertiaryContainer,
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                    PublishBadge.QUEUED -> FlatTag(
+                        stringResource(R.string.status_publish_queued),
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    PublishBadge.NONE -> {}
+                }
+                FlatTag(offlineLabel)
+            }
+            Spacer(Modifier.height(NyasarSpacing.sm))
+            // Baris metrik: jarak dan elevasi dalam satu baris abu-abu.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
+            ) {
+                Text(
+                    "%.1f km".format(km),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                row.route.elevationGainM?.let {
+                    Text(
+                        "+${it.roundToInt()} m",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -263,88 +441,30 @@ private fun OfflineSummaryBanner(count: Int, previewNames: List<String>, onClick
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
 }
 
+/** Label datar: tinggi 24dp, sudut 6dp, tanpa bingkai — sama dengan tag di
+ *  kartu Jelajah. */
 @Composable
-private fun TrackRow(row: TrackRowUi, onClick: () -> Unit, onDeleteClick: () -> Unit) {
-    val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val km = row.route.distanceMeters / 1000.0
-    val statusText = when (row.hasOfflineCoverage) {
-        true -> "\u2713 " + stringResource(R.string.offline_ready)
-        false -> stringResource(R.string.offline_incomplete)
-        null -> stringResource(R.string.checking_status)
-    }
-    ListItem(
-        headlineContent = { Text(row.route.name) },
-        supportingContent = {
-            Column {
-                Text(
-                    "%.1f km \u00b7 $statusText".format(km),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                // Publish badge (Library: mana yang sudah dipublish) —
-                // hidden for NONE so unpublished routes stay uncluttered.
-                when (row.publishState) {
-                    com.nyasar.app.ui.trackmaps.PublishBadge.PUBLIC -> PublishBadgeChip(
-                        stringResource(R.string.status_published_public),
-                        MaterialTheme.colorScheme.primaryContainer,
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    com.nyasar.app.ui.trackmaps.PublishBadge.PRIVATE -> PublishBadgeChip(
-                        stringResource(R.string.status_published_private),
-                        MaterialTheme.colorScheme.tertiaryContainer,
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    com.nyasar.app.ui.trackmaps.PublishBadge.QUEUED -> PublishBadgeChip(
-                        stringResource(R.string.status_publish_queued),
-                        MaterialTheme.colorScheme.surfaceVariant,
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    else -> {}
-                }
-            }
-        },
-        trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (row.hasOfflineCoverage == true) Icons.Default.CloudDone else Icons.Default.CloudOff,
-                    contentDescription = null,
-                    tint = if (row.hasOfflineCoverage == true) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outline
-                )
-                // Same affordance as Home's route list (spec §15: Delete is a
-                // required Route Library action) — tap opens the confirm
-                // dialog, never deletes directly.
-                IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete_route_cd),
-                        tint = MaterialTheme.colorScheme.outline
-                    )
-                }
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressScale(rowInteraction)
-            .clickable(interactionSource = rowInteraction, indication = null, onClick = onClick)
-    )
-}
-
-@Composable
-private fun PublishBadgeChip(text: String, container: androidx.compose.ui.graphics.Color, content: androidx.compose.ui.graphics.Color) {
-    Surface(
-        color = container,
-        contentColor = content,
-        shape = RoundedCornerShape(999.dp),
-        modifier = Modifier.padding(top = 2.dp)
+private fun FlatTag(
+    text: String,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    Box(
+        Modifier
+            .height(24.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(container)
+            .padding(horizontal = 7.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            maxLines = 1
         )
     }
 }

@@ -10,7 +10,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.PathParser
 import com.nyasar.app.R
 import com.nyasar.app.data.db.ActivityEntity
@@ -318,12 +317,12 @@ object ShareCardGenerator {
         val glyphSize = 64f
         val glyph = sportIconBitmap(type, glyphSize.roundToInt(), tint = WHITE)
         c.drawBitmap(glyph, null, RectF(80f, 1150f, 80f + glyphSize, 1150f + glyphSize), Paint().apply { isFilterBitmap = true })
-        val wordP = textPaint(WORDMARK_SIZE, interBold(ctx), WORDMARK_COLOR)
+        val wordP = textPaint(WORDMARK_SIZE, BOLD_TYPEFACE, WORDMARK_COLOR)
         val word = WORDMARK_TEXT
         c.drawText(word, CARD_W - 80f - wordP.measureText(word), 1150f + glyphSize * 0.78f, wordP)
 
         // Row 2: activity title (Strava-weight bold, ~64px).
-        val nameP = textPaint(64f, interBold(ctx), WHITE)
+        val nameP = textPaint(64f, BOLD_TYPEFACE, WHITE)
         c.drawText(ellipsize(a.name, CARD_W - 160f, nameP), 80f, 1310f, nameP)
 
         // Rows 3+4: the 2–3 stat columns, labels tiny, values huge —
@@ -351,8 +350,8 @@ object ShareCardGenerator {
         // big value, then the route centered below, then the brand wordmark
         // centered at the bottom. Transparent background stays fully clear.
         val cx = CARD_W / 2f
-        val lbl = textPaint(36f, interBold(ctx), 0xF2FFFFFF.toInt())
-        val big = textPaint(96f, interBold(ctx), WHITE)
+        val lbl = textPaint(36f, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
+        val big = textPaint(96f, BOLD_TYPEFACE, WHITE)
 
         fun block(label: String, value: String, labelY: Float, valueY: Float) {
             c.drawText(label, cx - lbl.measureText(label) / 2, labelY, lbl)
@@ -377,7 +376,7 @@ object ShareCardGenerator {
         }
 
         // Centered brand wordmark, wide letter-spaced (Strava's logo slot).
-        val wordP = textPaint(48f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.18f }
+        val wordP = textPaint(48f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.18f }
         c.drawText(WORDMARK_TEXT, cx - wordP.measureText(WORDMARK_TEXT) / 2, CARD_H * 0.835f, wordP)
     }
 
@@ -519,16 +518,16 @@ object ShareCardGenerator {
         // The taller portrait card pushes these down with it; maxOf keeps
         // the old layout when the shorter fallback (no-snapshot) card is
         // used.
-        val nameP = textPaint(64f, interBold(ctx), WHITE)
+        val nameP = textPaint(64f, BOLD_TYPEFACE, WHITE)
         val name = ellipsize(a.name, CARD_W - 160f, nameP)
         c.drawText(name, CARD_W / 2f - nameP.measureText(name) / 2,
             maxOf(cardRect.bottom + 110f, CARD_H * 0.635f), nameP)
 
         // ── Brand lockup: "Lihat aktivitasku di" + NYASAR wordmark ──
-        val tagP = textPaint(40f, interBold(ctx), 0xF2FFFFFF.toInt())
+        val tagP = textPaint(40f, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
         val tag = ctx.getString(R.string.share_check_out)
         c.drawText(tag, CARD_W / 2f - tagP.measureText(tag) / 2, CARD_H * 0.815f, tagP)
-        val wordP = textPaint(56f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.18f }
+        val wordP = textPaint(56f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.18f }
         c.drawText(WORDMARK_TEXT, CARD_W / 2f - wordP.measureText(WORDMARK_TEXT) / 2, CARD_H * 0.87f, wordP)
     }
 
@@ -548,7 +547,7 @@ object ShareCardGenerator {
         }
 
         // Brand wordmark, letter-spaced, centered.
-        val wordP = textPaint(52f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.18f }
+        val wordP = textPaint(52f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.18f }
         val cx = CARD_W / 2f
         c.drawText(WORDMARK_TEXT, cx - wordP.measureText(WORDMARK_TEXT) / 2, CARD_H * 0.585f, wordP)
 
@@ -556,8 +555,8 @@ object ShareCardGenerator {
         // centered as a GROUP: measure all columns first, then lay out
         // from the group's centered left edge. Labels bold white over
         // big values (Strava's label treatment).
-        val lblP = textPaint(STAT_LABEL_SIZE, interBold(ctx), 0xF2FFFFFF.toInt())
-        val valP = textPaint(64f, interBold(ctx), WHITE)
+        val lblP = textPaint(STAT_LABEL_SIZE, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
+        val valP = textPaint(64f, BOLD_TYPEFACE, WHITE)
         val primary: Pair<String, String> = if (sportMetric(a) == ShareMetric.PACE) {
             ctx.getString(R.string.share_stat_pace) to formatPace(a)
         } else {
@@ -607,7 +606,7 @@ object ShareCardGenerator {
         }
 
         // Brand wordmark, letter-spaced, centered below the route.
-        val wordP = textPaint(52f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.18f }
+        val wordP = textPaint(52f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.18f }
         val cx = CARD_W / 2f
         c.drawText(WORDMARK_TEXT, cx - wordP.measureText(WORDMARK_TEXT) / 2, CARD_H * 0.685f, wordP)
     }
@@ -637,7 +636,7 @@ object ShareCardGenerator {
             RectF(leftX, glyphY, leftX + glyphSize, glyphY + glyphSize),
             Paint().apply { isFilterBitmap = true; isAntiAlias = true }
         )
-        val wordP = textPaint(54f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.14f }
+        val wordP = textPaint(54f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.14f }
         c.drawText(WORDMARK_TEXT, leftX + glyphSize + 30f, glyphY + glyphSize * 0.74f, wordP)
 
         // Row 2: three stat columns left-aligned from the same edge —
@@ -684,7 +683,7 @@ object ShareCardGenerator {
             RectF(leftX, glyphY, leftX + glyphSize, glyphY + glyphSize),
             Paint().apply { isFilterBitmap = true; isAntiAlias = true }
         )
-        val wordP = textPaint(54f, interBold(ctx), WORDMARK_COLOR).apply { letterSpacing = 0.14f }
+        val wordP = textPaint(54f, BOLD_TYPEFACE, WORDMARK_COLOR).apply { letterSpacing = 0.14f }
         c.drawText(WORDMARK_TEXT, leftX + glyphSize + 30f, glyphY + glyphSize * 0.74f, wordP)
 
         // Six stats — label/value pairs, same typography as the other cards
@@ -724,15 +723,15 @@ object ShareCardGenerator {
         leftX: Float, rightX: Float, labelBaselineY: Float, valueGap: Float
     ) {
         val gap = 44f
-        val lblP = textPaint(STAT_LABEL_SIZE, interBold(ctx), 0xF2FFFFFF.toInt())
+        val lblP = textPaint(STAT_LABEL_SIZE, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
         var valueSize = STAT_VALUE_SIZE
-        var valP = textPaint(valueSize, interBold(ctx), WHITE)
+        var valP = textPaint(valueSize, BOLD_TYPEFACE, WHITE)
         fun colWidths(): List<Float> =
             columns.map { maxOf(lblP.measureText(it.first), valP.measureText(it.second)) }
         var widths = colWidths()
         while (widths.sum() + gap * (columns.size - 1) > rightX - leftX && valueSize > 56f) {
             valueSize -= 4f
-            valP = textPaint(valueSize, interBold(ctx), WHITE)
+            valP = textPaint(valueSize, BOLD_TYPEFACE, WHITE)
             widths = colWidths()
         }
         var x = leftX
@@ -757,9 +756,9 @@ object ShareCardGenerator {
         rowPitch: Float, startValueSize: Float
     ) {
         val gap = 48f
-        val lblP = textPaint(STAT_LABEL_SIZE, interBold(ctx), 0xF2FFFFFF.toInt())
+        val lblP = textPaint(STAT_LABEL_SIZE, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
         var valueSize = startValueSize
-        var valP = textPaint(valueSize, interBold(ctx), WHITE)
+        var valP = textPaint(valueSize, BOLD_TYPEFACE, WHITE)
         fun colWidths(): FloatArray {
             val n = rows.firstOrNull()?.size ?: return FloatArray(0)
             val w = FloatArray(n)
@@ -772,7 +771,7 @@ object ShareCardGenerator {
         val cols = widths.size.coerceAtLeast(1)
         while (widths.sum() + gap * (cols - 1) > rightX - leftX && valueSize > 44f) {
             valueSize -= 4f
-            valP = textPaint(valueSize, interBold(ctx), WHITE)
+            valP = textPaint(valueSize, BOLD_TYPEFACE, WHITE)
             widths = colWidths()
         }
         val starts = FloatArray(cols)
@@ -821,7 +820,7 @@ object ShareCardGenerator {
      *  Strava-style branding (corner mark or centered lockup) — kept as a
      *  helper for future templates. */
     private fun drawWatermark(c: Canvas, ctx: android.content.Context, xRight: Float = CARD_W - 56f, yBaseline: Float = CARD_H - 56f) {
-        val p = textPaint(WATERMARK_SIZE, interBold(ctx), WATERMARK_COLOR)
+        val p = textPaint(WATERMARK_SIZE, BOLD_TYPEFACE, WATERMARK_COLOR)
         c.drawText(WATERMARK_TEXT, xRight - p.measureText(WATERMARK_TEXT), yBaseline, p)
     }
 
@@ -902,12 +901,7 @@ object ShareCardGenerator {
     /**
      * Roboto (font sistem Android) untuk teks Canvas, sama dengan teks UI.
      */
-    private fun interRegular(context: android.content.Context): Typeface = Typeface.DEFAULT
-
-    private fun interBold(context: android.content.Context): Typeface = Typeface.DEFAULT_BOLD
-
-    private var _interRegular: Typeface? = null
-    private var _interBold: Typeface? = null
+    private val BOLD_TYPEFACE: Typeface = Typeface.DEFAULT_BOLD
 
     private fun textPaint(size: Float, typeface: Typeface, color: Int) = Paint().apply {
         textSize = size; this.typeface = typeface; this.color = color; isAntiAlias = true

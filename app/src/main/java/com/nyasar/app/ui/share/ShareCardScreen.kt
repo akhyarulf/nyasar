@@ -17,7 +17,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
@@ -40,6 +39,8 @@ import com.nyasar.app.ui.components.AnimatedAppear
 import com.nyasar.app.ui.components.Stagger
 import com.nyasar.app.ui.components.pressScale
 import com.nyasar.app.ui.map.MapSnapshotHelper
+import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarMotion
 import com.nyasar.app.ui.theme.NyasarRadius
 import kotlinx.coroutines.Dispatchers
@@ -137,8 +138,10 @@ fun ShareCardScreen(
     }
 
     Scaffold(
+        containerColor = LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalFeedCanvas.current),
                 title = { Text(stringResource(R.string.share_activity)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -191,7 +194,8 @@ fun ShareCardScreen(
                         .requiredWidth(cardWidth)
                         .requiredHeight(cardHeight)
                         .pressScale(cardInteraction, pressedScale = 0.97f),
-                    shape = RoundedCornerShape(NyasarRadius.md)
+                    shape = RoundedCornerShape(NyasarRadius.card),
+                    colors = CardDefaults.cardColors(containerColor = LocalFeedCard.current)
                 ) {
                     if (bmp != null) {
                         // For transparent templates, show checkerboard hint
@@ -307,9 +311,9 @@ fun ShareCardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
-                    .height(56.dp),
+                    .height(48.dp),
                 enabled = bitmaps.isNotEmpty(),
-                shape = RoundedCornerShape(NyasarRadius.md)
+                shape = RoundedCornerShape(NyasarRadius.pill)
             ) {
                 Icon(Icons.Outlined.Share, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -337,7 +341,7 @@ fun ShareCardScreen(
                     .padding(horizontal = 24.dp)
                     .height(48.dp),
                 enabled = bitmaps.isNotEmpty(),
-                shape = RoundedCornerShape(NyasarRadius.md)
+                shape = RoundedCornerShape(NyasarRadius.pill)
             ) {
                 Text(stringResource(R.string.save_to_gallery))
             }

@@ -14,16 +14,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.outlined.Hiking
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Navigation
 import androidx.compose.material.icons.outlined.NearMe
@@ -59,8 +60,8 @@ import com.nyasar.app.ui.theme.LocalFeedCanvas
 import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarRadius
 import com.nyasar.app.ui.theme.NyasarSpacing
+import com.nyasar.app.ui.theme.RecordAccent
 import com.nyasar.app.ui.components.AnimatedAppear
-import com.nyasar.app.ui.components.AuthorAvatar
 import com.nyasar.app.ui.components.Stagger
 import kotlin.math.roundToInt
 
@@ -280,6 +281,10 @@ fun HomeScreen(
         // Peta adalah layar penuh, jadi tidak ada header solid: kolom cari
         // berbentuk pil kartu feed, duduk di atas peta. Ketuk = buka sheet
         // daftar rute, sama seperti ikon cari sebelumnya.
+        // Bar atas bentuk Strava Maps: satu kartu gelap sudut 16dp berisi
+        // ikon olahraga oranye + chevron (kiri), teks cari (tengah), dan
+        // "Rute" + ikon simpan (kanan). Fungsi tetap: ikon kiri = jelajah
+        // rute publik, teks cari = sheet daftar rute, "Rute" = sheet yang sama.
         val searchPillInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         Surface(
             modifier = Modifier
@@ -287,14 +292,8 @@ fun HomeScreen(
                 .statusBarsPaddingCompat()
                 .padding(start = 12.dp, end = 12.dp, top = 10.dp)
                 .fillMaxWidth()
-                .height(48.dp)
-                .pressScale(searchPillInteraction)
-                .clickable(
-                    interactionSource = searchPillInteraction,
-                    indication = null,
-                    onClick = { showRoutesSheet = true }
-                ),
-            shape = RoundedCornerShape(NyasarRadius.pill),
+                .height(56.dp),
+            shape = RoundedCornerShape(NyasarRadius.card),
             color = LocalFeedCard.current,
             tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
             shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
@@ -304,40 +303,106 @@ fun HomeScreen(
             )
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = stringResource(R.string.search_route),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    stringResource(R.string.route_search_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                val exploreHit = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NyasarRadius.pill))
+                        .pressScale(exploreHit)
+                        .clickable(
+                            interactionSource = exploreHit,
+                            indication = null
+                        ) {
+                            viewModel.toggleExplore()
+                            if (!exploreEnabled) {
+                                mapInstance?.let { map ->
+                                    runCatching { map.projection.visibleRegion.latLngBounds }
+                                        .getOrNull()
+                                        ?.let { viewModel.onMapCameraIdle(it) }
+                                }
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Hiking,
+                        contentDescription = stringResource(R.string.explore_map_cd),
+                        tint = RecordAccent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Icon(
+                        Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(NyasarRadius.pill))
+                        .clickable(
+                            interactionSource = searchPillInteraction,
+                            indication = null,
+                            onClick = { showRoutesSheet = true }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.route_search_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                val routesHit = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NyasarRadius.pill))
+                        .pressScale(routesHit)
+                        .clickable(
+                            interactionSource = routesHit,
+                            indication = null,
+                            onClick = { showRoutesSheet = true }
+                        )
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.BookmarkBorder,
+                        contentDescription = stringResource(R.string.routes_dock_title),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.routes_dock_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
-        // Baris chip kategori di bawah kolom cari (bentuk Strava): chip
-        // "Jelajah peta" menggantikan tombol bulat Explore di kolom kanan,
-        // chip "Library" membuka sheet daftar rute.
+        // Baris chip filter di bawah bar atas (bentuk chip Strava: tanpa
+        // ikon, pill gelap; yang aktif memakai garis tepi + teks oranye).
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPaddingCompat()
-                .padding(start = 12.dp, end = 12.dp, top = 68.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 74.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             MapFilterChip(
-                icon = Icons.Outlined.Explore,
                 label = stringResource(R.string.explore_map_cd),
                 selected = exploreEnabled,
                 onClick = {
@@ -352,7 +417,6 @@ fun HomeScreen(
                 }
             )
             MapFilterChip(
-                icon = Icons.AutoMirrored.Outlined.List,
                 label = stringResource(R.string.library),
                 onClick = { showRoutesSheet = true }
             )
@@ -371,7 +435,7 @@ fun HomeScreen(
                     // + 1dp hairline; +8dp breathing gap).
                     modifier = Modifier
                         .statusBarsPaddingCompat()
-                        .padding(top = 114.dp, start = 16.dp, end = MapTopBannerEndPadding),
+                        .padding(top = 120.dp, start = 16.dp, end = MapTopBannerEndPadding),
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.sm)
                 ) {
@@ -416,10 +480,10 @@ fun HomeScreen(
                                 )
                             )
                         },
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.sm)
+                    color = LocalFeedCard.current,
+                    shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.card)
                 ) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(14.dp)) {
                         Text(
                             stringResource(R.string.gps_permission_banner),
                             style = MaterialTheme.typography.bodySmall
@@ -438,9 +502,9 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPaddingCompat()
-                    .padding(top = 114.dp, start = 16.dp, end = MapTopBannerEndPadding),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(NyasarRadius.sm)
+                    .padding(top = 120.dp, start = 16.dp, end = MapTopBannerEndPadding),
+                color = LocalFeedCard.current,
+                shape = RoundedCornerShape(NyasarRadius.card)
             ) {
                 Text(
                     stringResource(R.string.gps_searching),
@@ -456,8 +520,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPaddingCompat()
-                    .padding(top = 114.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    .padding(top = 120.dp),
+                color = LocalFeedCard.current,
                 shape = RoundedCornerShape(NyasarRadius.sm)
             ) {
                 Text(
@@ -478,38 +542,31 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Empat aksi sekunder jadi SATU klaster: satu permukaan membulat
-            // dengan pemisah rambut, bukan empat lingkaran yang masing-masing
-            // membawa shadow sendiri. Toggle Explore kini hidup sebagai chip
-            // di baris atas peta, sebaris dengan kolom cari.
-            com.nyasar.app.ui.components.MapControlCluster {
-                com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Outlined.Layers,
-                    contentDescription = stringResource(R.string.map_layer_cd),
-                    onClick = { showBasemapSheet = true }
-                )
-                com.nyasar.app.ui.components.MapControlDivider()
-                com.nyasar.app.ui.components.MapControlItem(
-                    icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
-                    contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
-                    tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    onClick = { viewModel.centerOnLocation() }
-                )
-                com.nyasar.app.ui.components.MapControlDivider()
-                com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Outlined.Edit,
-                    contentDescription = stringResource(R.string.draw_route_cd),
-                    onClick = onOpenDrawRoute
-                )
-                com.nyasar.app.ui.components.MapControlDivider()
-                // v7: crosshair waypoint picker — Home context = independent
-                // pin (no route/activity to link to from here).
-                com.nyasar.app.ui.components.MapControlItem(
-                    icon = Icons.Outlined.Place,
-                    contentDescription = stringResource(R.string.add_waypoint_cd),
-                    onClick = { showCrosshair = true }
-                )
-            }
+            // Tombol bulat terpisah di sisi kanan peta, bentuk Strava Maps:
+            // lapisan peta, lokasi, gambar rute, tambah waypoint.
+            RoundIconButton(
+                icon = Icons.Outlined.Layers,
+                contentDescription = stringResource(R.string.map_layer_cd),
+                onClick = { showBasemapSheet = true }
+            )
+            RoundIconButton(
+                icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
+                contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
+                tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                onClick = { viewModel.centerOnLocation() }
+            )
+            RoundIconButton(
+                icon = Icons.Outlined.Edit,
+                contentDescription = stringResource(R.string.draw_route_cd),
+                onClick = onOpenDrawRoute
+            )
+            // v7: crosshair waypoint picker — Home context = independent
+            // pin (no route/activity to link to from here).
+            RoundIconButton(
+                icon = Icons.Outlined.Place,
+                contentDescription = stringResource(R.string.add_waypoint_cd),
+                onClick = { showCrosshair = true }
+            )
         }
 
         // Compass — top-end, BELOW the header bar and on the same end lane as
@@ -529,8 +586,8 @@ fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPaddingCompat()
-                .padding(end = 16.dp, top = 114.dp)
-                .size(48.dp)
+                .padding(end = 16.dp, top = 120.dp)
+                .size(44.dp)
         )
 
         // --- Status jelajah peta (memuat / kosong / gagal / zoom terlalu
@@ -564,44 +621,91 @@ fun HomeScreen(
             }
         }
 
-        // --- Kartu rute yang diketuk di peta. Datanya berasal dari fetch yang
-        // sama dengan garisnya, jadi membuka kartu tidak memanggil server.
-        // Bentuknya mengikuti kartu feed Jelajah: kartu sudut 24dp, byline
-        // penerbit, nama rute, tag datar, lalu baris metrik. ---
+        // --- Kartu rute yang diketuk di peta (bentuk kartu rute Strava Maps):
+        // judul, chip kesulitan hijau + metrik satu baris, nama pembuat,
+        // lalu aksi oranye buka detail. Tombol tutup di kanan atas. ---
         exploreDetail?.let { route ->
             val difficulty = com.nyasar.app.data.supabase.BrowseRepository.DifficultyFilter
                 .fromWire(route.difficulty ?: "")
             val trailShape = com.nyasar.app.data.supabase.BrowseRepository.TrailTypeFilter
                 .fromWire(route.trailType ?: "")
+            val metrics = buildList {
+                add("%.2f km".format(route.distanceMeters / 1000.0))
+                route.elevationGainM?.let { add("${it.roundToInt()} m") }
+                route.movingTimeMs?.takeIf { ms -> ms > 0 }?.let { add(formatShortDuration(it)) }
+            }.joinToString(" \u00b7 ")
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(NyasarRadius.card))
+                    .clip(RoundedCornerShape(NyasarRadius.lg))
                     .background(LocalFeedCard.current)
+                    .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 12.dp)
             ) {
-                // Byline: avatar penerbit + nama + waktu terbit, lalu tombol tutup.
-                Row(
-                    Modifier.padding(start = NyasarSpacing.lg, end = 10.dp, top = 14.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AuthorAvatar(name = route.username ?: "")
-                    Spacer(Modifier.width(NyasarSpacing.md))
+                Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            route.username ?: stringResource(R.string.browse_unknown_author),
-                            style = MaterialTheme.typography.titleSmall,
+                            route.name,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            com.nyasar.app.ui.browse.feedTimestamp(route.createdAt),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            difficulty?.let { FlatTag(stringResource(it.labelRes)) }
+                            trailShape?.let { FlatTag(stringResource(it.labelRes)) }
+                            Text(
+                                metrics,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                route.username ?: stringResource(R.string.browse_unknown_author),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(NyasarRadius.pill))
+                                .clickable(onClick = { onOpenPublicRoute(route.id) })
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Outlined.NearMe,
+                                contentDescription = null,
+                                tint = RecordAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.explore_open_detail),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = RecordAccent
+                            )
+                        }
                     }
                     Box(
                         Modifier
@@ -618,123 +722,11 @@ fun HomeScreen(
                         )
                     }
                 }
-                Column(Modifier.padding(horizontal = NyasarSpacing.lg)) {
-                    Text(
-                        route.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val hasTags = difficulty != null || trailShape != null
-                    if (hasTags) {
-                        Spacer(Modifier.height(NyasarSpacing.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            difficulty?.let { FlatTag(stringResource(it.labelRes)) }
-                            trailShape?.let { FlatTag(stringResource(it.labelRes)) }
-                        }
-                    }
-                    Spacer(Modifier.height(NyasarSpacing.sm))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
-                    ) {
-                        Text(
-                            "%.1f km".format(route.distanceMeters / 1000.0),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                        route.elevationGainM?.let {
-                            Text(
-                                "+${it.roundToInt()} m",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                        route.movingTimeMs?.takeIf { ms -> ms > 0 }?.let {
-                            Text(
-                                formatShortDuration(it),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { onOpenPublicRoute(route.id) }) {
-                        Text(stringResource(R.string.explore_open_detail))
-                    }
-                }
             }
         }
 
         // Zoom +/- removed per feedback — recenter + pinch-to-zoom cover
         // this, the buttons were just extra clutter.
-
-        // --- Dock bawah: pegangan + judul "Rute" (bentuk bottom sheet Strava).
-        // Tampil hanya saat tidak ada kartu rute terpilih, rekaman aktif, atau
-        // status jelajah. Ketuk = buka sheet daftar rute. ---
-        val recordingLive = recordingUiState.status == RecordingStatus.RECORDING ||
-            recordingUiState.status == RecordingStatus.PAUSED
-        val exploreStatusShowing = exploreEnabled && (exploreLoading || exploreNotice != null)
-        if (exploreDetail == null && !recordingLive && !exploreStatusShowing) {
-            val dockInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 12.dp, end = 12.dp, bottom = 84.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(NyasarRadius.card))
-                    .background(LocalFeedCard.current)
-                    .pressScale(dockInteraction)
-                    .clickable(
-                        interactionSource = dockInteraction,
-                        indication = null,
-                        onClick = { showRoutesSheet = true }
-                    )
-                    .padding(top = 10.dp, bottom = 12.dp)
-            ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Outlined.Hiking,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        stringResource(R.string.routes_dock_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        stringResource(R.string.routes_dock_count, routes.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
 
         // --- BOTTOM: live recording pill (tap = back into the session) ---
         // AnimatedContent between hidden/shown so the pill slides up/fades
@@ -1236,11 +1228,10 @@ private fun RouteRow(
     }
 }
 
-/** Chip kategori di baris atas peta (bentuk chip filter Strava): tinggi
- *  36dp, pil, latar kartu feed; yang aktif memakai primaryContainer. */
+/** Chip filter di baris atas peta (bentuk chip Strava): tinggi 36dp, pil,
+ *  latar kartu feed tanpa ikon; yang aktif memakai garis tepi + teks oranye. */
 @Composable
 private fun MapFilterChip(
-    icon: ImageVector,
     label: String,
     selected: Boolean = false,
     onClick: () -> Unit
@@ -1253,16 +1244,15 @@ private fun MapFilterChip(
             .pressScale(interaction),
         interactionSource = interaction,
         shape = RoundedCornerShape(NyasarRadius.pill),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else LocalFeedCard.current,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow
+        color = LocalFeedCard.current,
+        contentColor = if (selected) RecordAccent else MaterialTheme.colorScheme.onSurface,
+        shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
+        border = if (selected) BorderStroke(1.dp, RecordAccent) else null
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
@@ -1273,15 +1263,14 @@ private fun MapFilterChip(
     }
 }
 
-/** Label datar: tinggi 24dp, sudut 6dp, tanpa bingkai — sama dengan tag di
- *  kartu Jelajah dan Library. */
+/** Chip kesulitan hijau di kartu rute Strava Maps: sudut 6dp, latar primary. */
 @Composable
 private fun FlatTag(text: String) {
     Box(
         Modifier
-            .height(24.dp)
+            .height(22.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(MaterialTheme.colorScheme.primary)
             .padding(horizontal = 7.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -1289,7 +1278,7 @@ private fun FlatTag(text: String) {
             text,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onPrimary,
             maxLines = 1
         )
     }
@@ -1333,7 +1322,7 @@ private fun RoundIconButton(
     com.nyasar.app.ui.components.AnimatedAppear(modifier = modifier) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = LocalFeedCard.current,
             tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
             shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
             // Garis rambut: di tema terang tombol dan basemap sama-sama terang,

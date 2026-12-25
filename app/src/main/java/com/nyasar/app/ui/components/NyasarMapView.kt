@@ -32,6 +32,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
@@ -111,6 +112,13 @@ private const val LAYER_TRACK_HEAD_INNER = "nyasar-track-head-inner-layer"
 private const val FINISH_FLAG_IMAGE = "nyasar-finish-flag"
 private const val TRACK_ORANGE = "#FF6B2C"
 private const val TRACK_LINE_WIDTH = 4f
+// Garis rute terpilih di overlay tab Peta (Jelajah / Jalur Saya) yang
+// sedang tumbuh beranimasi.
+private const val SOURCE_ROUTE_ANIM = "nyasar-route-anim-source"
+private const val LAYER_ROUTE_ANIM = "nyasar-route-anim-layer"
+private const val SOURCE_ROUTE_ANIM_HEAD = "nyasar-route-anim-head-source"
+private const val LAYER_ROUTE_ANIM_HEAD_OUTER = "nyasar-route-anim-head-outer-layer"
+private const val LAYER_ROUTE_ANIM_HEAD_INNER = "nyasar-route-anim-head-inner-layer"
 
 /**
  * The map is the center of the app (spec section 21/6) — this composable
@@ -595,6 +603,16 @@ fun NyasarMapView(
                 val idProp = com.nyasar.app.map.MyRouteLine.PROP_ROUTE_ID
                 val selected = exploreSelectedId ?: ""
                 val baseLayer = LineLayer(LAYER_EXPLORE, SOURCE_EXPLORE)
+                    // Rute terpilih hanya digambar layer aktif (oranye), supaya
+                    // saat beranimasi tidak ada garis penuh di belakangnya.
+                    .withFilter(
+                        org.maplibre.android.style.expressions.Expression.not(
+                            org.maplibre.android.style.expressions.Expression.eq(
+                                org.maplibre.android.style.expressions.Expression.get(idProp),
+                                org.maplibre.android.style.expressions.Expression.literal(selected)
+                            )
+                        )
+                    )
                     .withProperties(
                         PropertyFactory.lineColor("#F57C00"),
                         PropertyFactory.lineWidth(3f),
@@ -1197,6 +1215,30 @@ fun NyasarMapView(
             map.getStyle { s -> if (cont.isActive) cont.resume(s) }
         } ?: return@LaunchedEffect
         runCatching { animateTrackGrowth(style, track, motionEnabledForTrack) }
+    }
+
+    // Rute yang diketuk di tab Peta (overlay Jelajah / Jalur Saya) juga tumbuh
+    // oranye seperti di Preview rute. Efek layer overlay di atas sudah lebih
+    // dulu membangun layer aktif; beri jeda sesaat agar layer itu siap.
+    LaunchedEffect(exploreSelectedId, activeRouteId, styleGeneration) {
+        val explorePoints = exploreSelectedId
+            ?.let { id -> exploreRoutes.firstOrNull { it.routeId == id } }
+            ?.points
+        val minePoints = activeRouteId
+            ?.let { id -> myRoutes.firstOrNull { it.routeId == id } }
+            ?.points
+        val points = explorePoints?.takeIf { it.size >= 2 }
+            ?: minePoints?.takeIf { it.size >= 2 }
+            ?: return@LaunchedEffect
+        val activeLayerId = if (explorePoints != null) LAYER_EXPLORE_ACTIVE else LAYER_MY_ROUTES_ACTIVE
+        val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
+            mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
+        }
+        val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
+            map.getStyle { s -> if (cont.isActive) cont.resume(s) }
+        } ?: return@LaunchedEffect
+        delay(80)
+        runCatching { animateSelectedRouteGrowth(style, points, motionEnabledForTrack, activeLayerId) }
     }
 
     LaunchedEffect(actualTrack) {
@@ -1995,7 +2037,90 @@ private suspend fun animateTrackGrowth(
         startLayer?.setProperties(PropertyFactory.visibility("none"))
         endLayer?.setProperties(PropertyFactory.visibility("none"))
     }
+    try {
+        growLine(points, source, headSource)
+    } finally {
+        runCatching {
+            source.setGeoJson(fullLine)
+            headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            startLayer?.setProperties(PropertyFactory.visibility("visible"))
+            endLayer?.setProperties(PropertyFactory.visibility("visible"))
+        }
+    }
+}
 
+/**
+ * Rute terpilih di overlay tab Peta (Jelajah / Jalur Saya): sembunyikan =
+ * layer aktif (garis penuh), gambar garis tumbuh oranye di source animasi,
+ * lalu tampilkan lagi garis penuh saat selesai. Kalau animasi dibatalkan
+ * (rute lain diketuk), garis penuh tetap dipulihkan.
+ */
+private suspend fun animateSelectedRouteGrowth(
+    style: org.maplibre.android.maps.Style,
+    routePoints: List<TrackPoint>,
+    motionEnabled: Boolean,
+    activeLayerId: String
+) {
+    if (!motionEnabled) return
+    val points = decimateForAnimation(routePoints)
+    if (points.size < 2) return
+    val activeLayer = style.getLayer(activeLayerId) ?: return
+    val animSource = style.getSourceAs<GeoJsonSource>(SOURCE_ROUTE_ANIM)
+        ?: GeoJsonSource(SOURCE_ROUTE_ANIM, FeatureCollection.fromFeatures(emptyArray())).also {
+            style.addSource(it)
+        }
+    if (style.getLayer(LAYER_ROUTE_ANIM) == null) {
+        val layer = LineLayer(LAYER_ROUTE_ANIM, SOURCE_ROUTE_ANIM).withProperties(
+            PropertyFactory.lineColor(TRACK_ORANGE),
+            PropertyFactory.lineWidth(4.5f),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round")
+        )
+        if (style.getLayer(activeLayerId) != null) style.addLayerAbove(layer, activeLayerId)
+        else style.addLayer(layer)
+    }
+    val headSource = ensureRouteAnimHeadLayers(style)
+    runCatching { activeLayer.setProperties(PropertyFactory.visibility("none")) }
+    try {
+        growLine(points, animSource, headSource)
+    } finally {
+        runCatching {
+            activeLayer.setProperties(PropertyFactory.visibility("visible"))
+            animSource.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+        }
+    }
+}
+
+private fun ensureRouteAnimHeadLayers(style: org.maplibre.android.maps.Style): GeoJsonSource? {
+    if (style.getSourceAs<GeoJsonSource>(SOURCE_ROUTE_ANIM_HEAD) == null) {
+        style.addSource(GeoJsonSource(SOURCE_ROUTE_ANIM_HEAD, FeatureCollection.fromFeatures(emptyArray())))
+    }
+    if (style.getLayer(LAYER_ROUTE_ANIM_HEAD_OUTER) == null) {
+        val outer = CircleLayer(LAYER_ROUTE_ANIM_HEAD_OUTER, SOURCE_ROUTE_ANIM_HEAD).withProperties(
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleColor("#FFFFFF")
+        )
+        if (style.getLayer(LAYER_ROUTE_ANIM) != null) style.addLayerAbove(outer, LAYER_ROUTE_ANIM)
+        else style.addLayer(outer)
+        val inner = CircleLayer(LAYER_ROUTE_ANIM_HEAD_INNER, SOURCE_ROUTE_ANIM_HEAD).withProperties(
+            PropertyFactory.circleRadius(4.2f),
+            PropertyFactory.circleColor(TRACK_ORANGE)
+        )
+        style.addLayerAbove(inner, LAYER_ROUTE_ANIM_HEAD_OUTER)
+    }
+    return style.getSourceAs<GeoJsonSource>(SOURCE_ROUTE_ANIM_HEAD)
+}
+
+/**
+ * Inti animasi: tulis potongan garis yang makin panjang ke [source] dan
+ * pindahkan titik di ujungnya ([head]) sampai penuh (~1,5 detik).
+ */
+private suspend fun growLine(
+    points: List<TrackPoint>,
+    source: GeoJsonSource,
+    head: GeoJsonSource?
+) {
     // Panjang kumulatif (meter, equirectangular cukup untuk animasi).
     val cum = DoubleArray(points.size)
     for (i in 1 until points.size) {
@@ -2006,55 +2131,39 @@ private suspend fun animateTrackGrowth(
         cum[i] = cum[i - 1] + kotlin.math.sqrt(dLat * dLat + dLon * dLon)
     }
     val total = cum.last()
-    if (total <= 0.0) {
-        source.setGeoJson(fullLine)
-        runCatching {
-            startLayer?.setProperties(PropertyFactory.visibility("visible"))
-            endLayer?.setProperties(PropertyFactory.visibility("visible"))
-        }
-        return
-    }
+    if (total <= 0.0) return
 
     val durationMs = 1500L
     val easing = androidx.compose.animation.core.FastOutSlowInEasing
     var lastUpdateNs = 0L
-    try {
-        val startNs = withFrameNanos { it }
-        while (true) {
-            val nowNs = withFrameNanos { it }
-            val t = ((nowNs - startNs) / 1_000_000L).coerceAtMost(durationMs).toFloat() / durationMs
-            val progress = easing.transform(t.coerceIn(0f, 1f))
-            // ~30 pembaruan per detik cukup halus dan jauh lebih ringan.
-            if (nowNs - lastUpdateNs >= 30_000_000L || t >= 1f) {
-                lastUpdateNs = nowNs
-                val target = total * progress
-                val partial = ArrayList<Point>(points.size)
-                for (i in points.indices) {
-                    if (cum[i] <= target) {
-                        partial.add(Point.fromLngLat(points[i].lon, points[i].lat))
-                    } else {
-                        val seg = (cum[i] - cum[i - 1]).coerceAtLeast(1e-12)
-                        val f = ((target - cum[i - 1]) / seg).coerceIn(0.0, 1.0)
-                        val lat = points[i - 1].lat + (points[i].lat - points[i - 1].lat) * f
-                        val lon = points[i - 1].lon + (points[i].lon - points[i - 1].lon) * f
-                        partial.add(Point.fromLngLat(lon, lat))
-                        break
-                    }
-                }
-                runCatching {
-                    if (partial.size >= 2) source.setGeoJson(LineString.fromLngLats(partial))
-                    if (partial.isNotEmpty()) headSource?.setGeoJson(Feature.fromGeometry(partial.last()))
+    val startNs = withFrameNanos { it }
+    while (true) {
+        val nowNs = withFrameNanos { it }
+        val t = ((nowNs - startNs) / 1_000_000L).coerceAtMost(durationMs).toFloat() / durationMs
+        val progress = easing.transform(t.coerceIn(0f, 1f))
+        // ~30 pembaruan per detik cukup halus dan jauh lebih ringan.
+        if (nowNs - lastUpdateNs >= 30_000_000L || t >= 1f) {
+            lastUpdateNs = nowNs
+            val target = total * progress
+            val partial = ArrayList<Point>(points.size)
+            for (i in points.indices) {
+                if (cum[i] <= target) {
+                    partial.add(Point.fromLngLat(points[i].lon, points[i].lat))
+                } else {
+                    val seg = (cum[i] - cum[i - 1]).coerceAtLeast(1e-12)
+                    val f = ((target - cum[i - 1]) / seg).coerceIn(0.0, 1.0)
+                    val lat = points[i - 1].lat + (points[i].lat - points[i - 1].lat) * f
+                    val lon = points[i - 1].lon + (points[i].lon - points[i - 1].lon) * f
+                    partial.add(Point.fromLngLat(lon, lat))
+                    break
                 }
             }
-            if (t >= 1f) break
+            runCatching {
+                if (partial.size >= 2) source.setGeoJson(LineString.fromLngLats(partial))
+                if (partial.isNotEmpty()) head?.setGeoJson(Feature.fromGeometry(partial.last()))
+            }
         }
-    } finally {
-        runCatching {
-            source.setGeoJson(fullLine)
-            headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-            startLayer?.setProperties(PropertyFactory.visibility("visible"))
-            endLayer?.setProperties(PropertyFactory.visibility("visible"))
-        }
+        if (t >= 1f) break
     }
 }
 

@@ -933,6 +933,8 @@
     <string name="route_detail_no_elevation_data">File rute ini tidak punya data elevasi.</string>
     <string name="route_detail_broken_file">Track rute ini tidak bisa dibaca (0 titik). Impor ulang file GPX-nya atau hapus rute ini.</string>
     <string name="map_replay_cd">Putar ulang animasi rute</string>
+    <string name="map_3d_label">3D</string>
+    <string name="map_3d_cd">Mode 3D peta</string>
     <string name="route_detail_offline_ready">Peta offline sudah siap untuk area ini</string>
     <string name="route_detail_elev_network">Gagal mengunduh file GPX (jaringan).</string>
     <string name="route_detail_elev_no_data">File GPX tidak punya data elevasi.</string>

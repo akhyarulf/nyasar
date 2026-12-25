@@ -109,6 +109,12 @@ private const val LAYER_EXPLORE_ACTIVE = "nyasar-explore-active-layer"
 private const val SOURCE_TRACK_HEAD = "nyasar-track-head-source"
 private const val LAYER_TRACK_HEAD_OUTER = "nyasar-track-head-outer-layer"
 private const val LAYER_TRACK_HEAD_INNER = "nyasar-track-head-inner-layer"
+// Relief bayangan bukit (hillshade) dari AWS Terrain Tiles (gratis, tanpa
+// kunci) dan bangunan 3D (fill-extrusion) dari gaya vektor OpenMapTiles.
+private const val SOURCE_RELIEF_DEM = "nyasar-relief-dem"
+private const val LAYER_HILLSHADE = "nyasar-hillshade-layer"
+private const val LAYER_BUILDING_3D = "nyasar-building-3d-layer"
+private const val RELIEF_TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 private const val FINISH_FLAG_IMAGE = "nyasar-finish-flag"
 private const val TRACK_ORANGE = "#FF6B2C"
 private const val TRACK_LINE_WIDTH = 4f
@@ -773,6 +779,9 @@ fun NyasarMapView(
                 // next unrelated recomposition — or never, which was the
                 // "overlay hilang setelah ganti basemap" bug.
                 styleGeneration++
+                // Relief bukit + bangunan 3D di atas peta dasar, di bawah
+                // semua lapisan rute/penanda aplikasi.
+                addReliefAndBuildings(style)
                 if (style.getImage("nyasar-heading-arrow") == null) {
                     style.addImage("nyasar-heading-arrow", headingArrowBitmap())
                 }
@@ -2180,6 +2189,63 @@ private suspend fun growLine(
             }
         }
         if (t >= 1f) break
+    }
+}
+
+/**
+ * Bayangan relief bukit (hillshade) dan bangunan 3D.
+ *
+ * - Hillshade memakai data elevasi global gratis AWS Terrain Tiles (format
+ *   Terrarium, tanpa kunci API). Saat offline tile tidak termuat dan peta
+ *   tetap datar seperti biasa.
+ * - Bangunan 3D hanya ditambahkan pada gaya vektor OpenMapTiles (OpenFreeMap
+ *   / MapTiler): lapisan fill-extrusion dari sumber "openmaptiles", data
+ *   lapisan "building", tinggi dari render_height / render_min_height.
+ *   Keduanya terlihat saat kamera dimiringkan lewat tombol 3D.
+ */
+private fun addReliefAndBuildings(style: org.maplibre.android.maps.Style) {
+    if (style.getSourceAs<org.maplibre.android.style.sources.RasterDemSource>(SOURCE_RELIEF_DEM) == null) {
+        val tileSet = org.maplibre.android.style.sources.TileSet("xyz", RELIEF_TILE_URL).apply {
+            encoding = "terrarium"
+            minZoom = 0f
+            maxZoom = 12f
+        }
+        style.addSource(
+            org.maplibre.android.style.sources.RasterDemSource(SOURCE_RELIEF_DEM, tileSet, 256)
+        )
+    }
+    if (style.getLayer(LAYER_HILLSHADE) == null) {
+        val hillshade = org.maplibre.android.style.layers.HillshadeLayer(LAYER_HILLSHADE, SOURCE_RELIEF_DEM)
+            .withProperties(
+                PropertyFactory.hillshadeExaggeration(0.55f),
+                PropertyFactory.hillshadeIlluminationDirection(315f),
+                PropertyFactory.hillshadeShadowColor("#6B6B6B"),
+                PropertyFactory.hillshadeHighlightColor("#FFFFFF"),
+                PropertyFactory.hillshadeAccentColor("#8A7A66")
+            )
+        style.addLayer(hillshade)
+    }
+    if (style.getLayer(LAYER_BUILDING_3D) == null && style.getSource("openmaptiles") != null) {
+        val building = org.maplibre.android.style.layers.FillExtrusionLayer(LAYER_BUILDING_3D, "openmaptiles").apply {
+            sourceLayer = "building"
+            setFilter(
+                org.maplibre.android.style.expressions.Expression.all(
+                    org.maplibre.android.style.expressions.Expression.has("render_height"),
+                    org.maplibre.android.style.expressions.Expression.has("render_min_height")
+                )
+            )
+            withProperties(
+                PropertyFactory.fillExtrusionColor("#D6D0C4"),
+                PropertyFactory.fillExtrusionHeight(
+                    org.maplibre.android.style.expressions.Expression.get("render_height")
+                ),
+                PropertyFactory.fillExtrusionBase(
+                    org.maplibre.android.style.expressions.Expression.get("render_min_height")
+                ),
+                PropertyFactory.fillExtrusionOpacity(0.85f)
+            )
+        }
+        style.addLayer(building)
     }
 }
 

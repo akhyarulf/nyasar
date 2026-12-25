@@ -146,6 +146,8 @@ fun HomeScreen(
     var showRoutesSheet by remember { mutableStateOf(false) }
     var showBasemapSheet by remember { mutableStateOf(false) }
     var mapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    // Mode 3D: kamera miring + bangunan 3D (tombol "3D" ala Strava).
+    var is3D by remember { mutableStateOf(false) }
     var mapBearing by remember { mutableStateOf(0f) }
     // Waymarked Trails overlays — shared persisted state (ViewModel reads the
     // same DataStore row Recording/RoutePreview use). Required now that all 3
@@ -543,7 +545,11 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Tombol bulat terpisah di sisi kanan peta, bentuk Strava Maps:
-            // lapisan peta, lokasi, gambar rute, tambah waypoint.
+            // 3D, lapisan peta, lokasi, gambar rute, tambah waypoint.
+            com.nyasar.app.ui.components.Map3DButton(
+                active = is3D,
+                onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(mapInstance) }
+            )
             RoundIconButton(
                 icon = Icons.Outlined.Layers,
                 contentDescription = stringResource(R.string.map_layer_cd),

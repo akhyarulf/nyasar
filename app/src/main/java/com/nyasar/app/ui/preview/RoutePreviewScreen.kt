@@ -173,6 +173,8 @@ fun RoutePreviewScreen(
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
     // Tombol putar di peta: memutar ulang animasi garis rute.
     var replayNonce by remember { mutableStateOf(0) }
+    // Mode 3D: kamera miring + bangunan 3D.
+    var is3D by remember { mutableStateOf(false) }
     // Two live MapView instances (collapsed + full-screen overlay): each
     // NyasarMapView(shared = false) owns a real GL surface, so when the
     // overlay mounts it must NOT steal the shared `activeMap` routing —
@@ -458,6 +460,10 @@ fun RoutePreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                com.nyasar.app.ui.components.Map3DButton(
+                    active = is3D,
+                    onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(collapsedMapInstance) }
+                )
                 // Launch full-screen map mode (same state the map-tap sets).
                 // Icon follows the project's own expand convention (Recording
                 // stats use OpenInFull for the same "grow this view" action);
@@ -842,6 +848,10 @@ fun RoutePreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                com.nyasar.app.ui.components.Map3DButton(
+                    active = is3D,
+                    onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(fullscreenMapInstance) }
+                )
                 RoundIconButton(icon = Icons.Outlined.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
                     showBasemapSheet = true
                 }

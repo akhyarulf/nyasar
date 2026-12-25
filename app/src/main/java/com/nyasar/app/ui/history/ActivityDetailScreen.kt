@@ -172,6 +172,9 @@ fun ActivityDetailScreen(
     var activityMapExpanded by remember { mutableStateOf(false) }
     // Tombol putar di peta: memutar ulang animasi garis rute.
     var activityReplayNonce by remember { mutableStateOf(0) }
+    // Mode 3D (peta penuh) + instance peta penuh untuk tombol miring.
+    var is3D by remember { mutableStateOf(false) }
+    var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     androidx.activity.compose.BackHandler(enabled = activityMapExpanded) {
         activityMapExpanded = false
     }
@@ -387,7 +390,8 @@ fun ActivityDetailScreen(
                                     userWaypoints = state.waypointsDuringActivity,
                                     waypointsVisible = waypointsVisible,
                                     showTrackEndpoints = true,
-                                    replayKey = activityReplayNonce
+                                    replayKey = activityReplayNonce,
+                                    onMapReady = { expandedMapInstance = it }
                                 )
                                 Surface(
                                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -427,6 +431,10 @@ fun ActivityDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
+                                    com.nyasar.app.ui.components.Map3DButton(
+                                        active = is3D,
+                                        onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+                                    )
                                     Surface(
                                         shape = androidx.compose.foundation.shape.CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -598,6 +606,9 @@ private fun ActivityDetailContent(
     var scrubbedPoint by remember { mutableStateOf<ElevationPoint?>(null) }
     // Tombol putar di peta hero: memutar ulang animasi garis rute.
     var replayNonce by remember { mutableStateOf(0) }
+    // Mode 3D di peta hero.
+    var hero3D by remember { mutableStateOf(false) }
+    var heroMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     var showSplits by remember { mutableStateOf(false) }
     var showGpsDetail by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -629,6 +640,7 @@ private fun ActivityDetailContent(
                 actualTrack = if (plannedTrack.isNotEmpty()) actualTrack else emptyList(),
                 showTrackEndpoints = true,
                 replayKey = replayNonce,
+                onMapReady = { heroMapInstance = it },
                 highlightPoint = scrubbedPoint?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lon) },
                 userWaypoints = waypointsDuringActivity,
                 waypointsVisible = waypointsVisible,
@@ -662,6 +674,14 @@ private fun ActivityDetailContent(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp)
+            )
+            // Tombol 3D — di atas tombol perbesar.
+            com.nyasar.app.ui.components.Map3DButton(
+                active = hero3D,
+                onClick = { hero3D = com.nyasar.app.ui.components.toggleMap3D(heroMapInstance) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 64.dp)
             )
             }
             // Legend BELOW the map, not floating on it: inside the Box it sat

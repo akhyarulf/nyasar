@@ -144,6 +144,10 @@ fun PublicRouteDetailScreen(
     var mapExpanded by remember { mutableStateOf(false) }
     // Tombol putar di peta: memutar ulang animasi garis rute.
     var heroReplayNonce by remember { mutableStateOf(0) }
+    // Mode 3D: tombol di peta hero membuka peta penuh lalu memiringkan kamera.
+    var is3D by remember { mutableStateOf(false) }
+    var pending3D by remember { mutableStateOf(false) }
+    var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
 
     // Layer-picker state for the fullscreen map (2026-09 user request):
@@ -414,6 +418,17 @@ fun PublicRouteDetailScreen(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(12.dp)
+                            )
+                            // Tombol 3D — buka peta penuh dalam mode miring.
+                            com.nyasar.app.ui.components.Map3DButton(
+                                active = is3D,
+                                onClick = {
+                                    pending3D = !is3D
+                                    mapExpanded = true
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 12.dp, bottom = 64.dp)
                             )
                             Surface(
                                 shape = CircleShape,
@@ -953,7 +968,15 @@ fun PublicRouteDetailScreen(
                 myRoutes = myRouteLines,
                 track = ready.track,
                 showTrackEndpoints = true,
-                replayKey = heroReplayNonce
+                replayKey = heroReplayNonce,
+                onMapReady = { map ->
+                    expandedMapInstance = map
+                    if (pending3D) {
+                        val alreadyTilted = map.cameraPosition.tilt > 5.0
+                        if (!alreadyTilted) is3D = com.nyasar.app.ui.components.toggleMap3D(map)
+                        pending3D = false
+                    }
+                }
             )
             Row(
                 modifier = Modifier
@@ -998,6 +1021,10 @@ fun PublicRouteDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                com.nyasar.app.ui.components.Map3DButton(
+                    active = is3D,
+                    onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+                )
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,

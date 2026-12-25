@@ -931,6 +931,8 @@
     <string name="route_detail_no_elevation_data">This route\'s file has no elevation data.</string>
     <string name="route_detail_broken_file">This route\'s track can\'t be read (0 points). Re-import the GPX or delete the route.</string>
     <string name="map_replay_cd">Replay route animation</string>
+    <string name="map_3d_label">3D</string>
+    <string name="map_3d_cd">3D map mode</string>
     <string name="route_detail_offline_ready">Offline map ready for this area</string>
     <string name="route_detail_elev_network">Couldn\'t download the GPX file (network).</string>
     <string name="route_detail_elev_no_data">The GPX file has no elevation data.</string>

@@ -759,8 +759,12 @@ internal fun projectPointsForCamera(
 ): FloatArray {
     val camera = snapshotCameraFor(points, viewW, viewH, maxZoom)
     val world = SNAPSHOT_WORLD_PX * 2.0.pow(camera.zoom)
-    val centerX = (camera.target.longitude + 180.0) / 360.0 * world
-    val centerY = mercY(camera.target.latitude) * world
+    // Pusat camera.target = tengah bbox yang sama dipakai snapshotCameraFor.
+    val centerLat = (points.minOf { it.lat }.coerceIn(-85.05, 85.05) +
+        points.maxOf { it.lat }.coerceIn(-85.05, 85.05)) / 2.0
+    val centerLon = (points.minOf { it.lon } + points.maxOf { it.lon }) / 2.0
+    val centerX = (centerLon + 180.0) / 360.0 * world
+    val centerY = mercY(centerLat) * world
     val out = FloatArray(points.size * 2)
     points.forEachIndexed { i, p ->
         val wx = (p.lon + 180.0) / 360.0 * world

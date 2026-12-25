@@ -629,11 +629,15 @@ fun StaticMapPreview(
     }
     // Animasi gaya Strava: garis menggambar dirinya sekali dari awal ke akhir.
     val traceProgress = remember { Animatable(0f) }
+    val growthDurationMs = remember(points) { adaptiveLineGrowthDurationMs(points) }
     LaunchedEffect(points, replayKey) {
         traceProgress.snapTo(0f)
         traceProgress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+            animationSpec = tween(
+                durationMillis = growthDurationMs.toInt(),
+                easing = FastOutSlowInEasing
+            )
         )
     }
 

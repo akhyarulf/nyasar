@@ -2064,7 +2064,7 @@ private suspend fun animateTrackGrowth(
         endLayer?.setProperties(PropertyFactory.visibility("none"))
     }
     try {
-        growLine(points, source, headSource)
+        growLine(points, source, headSource, durationMs = adaptiveLineGrowthDurationMs(track))
     } finally {
         runCatching {
             source.setGeoJson(fullLine)
@@ -2108,7 +2108,7 @@ private suspend fun animateSelectedRouteGrowth(
     val headSource = ensureRouteAnimHeadLayers(style)
     runCatching { activeLayer.setProperties(PropertyFactory.visibility("none")) }
     try {
-        growLine(points, animSource, headSource)
+        growLine(points, animSource, headSource, durationMs = adaptiveLineGrowthDurationMs(routePoints))
     } finally {
         runCatching {
             activeLayer.setProperties(PropertyFactory.visibility("visible"))
@@ -2138,9 +2138,41 @@ private fun ensureRouteAnimHeadLayers(style: org.maplibre.android.maps.Style): G
     return style.getSourceAs<GeoJsonSource>(SOURCE_ROUTE_ANIM_HEAD)
 }
 
-/** Durasi Flyover saat tombol putar ditekan (ms). Dipakai juga oleh chip
- *  angka jarak/elevasi agar naiknya sinkron dengan garis dan kamera. */
-const val MAP_FLYOVER_DURATION_MS = 8000L
+/** Jarak total rute (meter) dengan pendekatan equirectangular — cukup untuk
+ *  animasi. Dipakai untuk menyesuaikan durasi dan zoom Flyover. */
+fun trackDistanceMeters(points: List<TrackPoint>): Double {
+    if (points.size < 2) return 0.0
+    var total = 0.0
+    for (i in 1 until points.size) {
+        val a = points[i - 1]
+        val b = points[i]
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+        total += 6371000.0 * kotlin.math.sqrt(dLat * dLat + dLon * dLon)
+    }
+    return total
+}
+
+/** Durasi Flyover (ms) menyesuaikan panjang rute: rute pendek ~6 detik,
+ *  makin panjang makin lama, maksimum 45 detik. Dipakai juga oleh chip angka
+ *  jarak/elevasi agar naiknya sinkron dengan garis dan kamera. */
+fun adaptiveFlyoverDurationMs(points: List<TrackPoint>): Long {
+    val km = trackDistanceMeters(points) / 1000.0
+    return (4000.0 + 2200.0 * km).coerceIn(6000.0, 45000.0).toLong()
+}
+
+/** Durasi animasi garis tanpa Flyover (ms): rute pendek ~1,2 detik, rute
+ *  panjang lebih lama, maksimum 8 detik. */
+fun adaptiveLineGrowthDurationMs(points: List<TrackPoint>): Long {
+    val km = trackDistanceMeters(points) / 1000.0
+    return (1200.0 + 90.0 * km).coerceIn(1200.0, 8000.0).toLong()
+}
+
+/** Zoom kamera Flyover (makin panjang rute, makin jauh kamera). */
+fun adaptiveFlyoverZoom(points: List<TrackPoint>): Double {
+    val km = trackDistanceMeters(points) / 1000.0
+    return (16.0 - 0.30 * km).coerceIn(11.5, 16.0)
+}
 
 /**
  * Flyover: garis rute tumbuh dari mulai ke finis sambil kamera terbang
@@ -2166,7 +2198,7 @@ private suspend fun animateTrackReplay(
     val endLayer = style.getLayer(LAYER_TRACK_END)
     ensureTrackHeadLayers(style)
     val headSource = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK_HEAD)
-    val flyoverZoom = map.cameraPosition.zoom.coerceIn(12.5, 15.5)
+    val flyoverZoom = adaptiveFlyoverZoom(track)
     runCatching {
         startLayer?.setProperties(PropertyFactory.visibility("none"))
         endLayer?.setProperties(PropertyFactory.visibility("none"))
@@ -2176,7 +2208,7 @@ private suspend fun animateTrackReplay(
             points = points,
             source = source,
             head = headSource,
-            durationMs = MAP_FLYOVER_DURATION_MS,
+            durationMs = adaptiveFlyoverDurationMs(track),
             onFrame = { _, lat, lon, bearingDeg ->
                 val position = org.maplibre.android.camera.CameraPosition.Builder()
                     .target(LatLng(lat, lon))

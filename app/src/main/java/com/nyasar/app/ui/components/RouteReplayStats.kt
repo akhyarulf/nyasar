@@ -41,6 +41,7 @@ fun RouteReplayStats(
 ) {
     if (replayKey == 0 || track.size < 2) return
     val motionEnabled = LocalNyasarMotionEnabled.current
+    val durationMs = remember(track) { adaptiveFlyoverDurationMs(track) }
     val progress = remember { Animatable(0f) }
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(replayKey) {
@@ -52,7 +53,7 @@ fun RouteReplayStats(
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = MAP_FLYOVER_DURATION_MS.toInt(),
+                    durationMillis = durationMs.toInt(),
                     easing = FastOutSlowInEasing
                 )
             )

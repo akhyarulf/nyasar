@@ -63,6 +63,15 @@ object GpxStorageCleanup {
                     Log.e(TAG, "cleanup failure ($bucket/$userId/$cloudRouteId)", e)
                 }
             }
+            // Gambar peta kecil rute publik ({uid}/{routeId}.webp) di bucket
+            // publik yang sama ikut dihapus agar kuota tidak menumpuk.
+            try {
+                storage[RouteThumbnails.BUCKET].delete(
+                    RouteThumbnails.objectPath(userId, cloudRouteId)
+                )
+            } catch (_: Exception) {
+                // Best-effort — objek sering tidak ada untuk rute lama/privat.
+            }
         }
     }
 

@@ -883,6 +883,9 @@ internal fun PublicRouteCard(
             //     then OpenTopoMap (see StaticMapPreview fallback chain).
             StaticMapPreview(
                 polyline = route.trackPolyline,
+                thumbnailUrl = com.nyasar.app.data.supabase.RouteThumbnails.publicUrl(
+                    route.userId, route.id
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1080f / 640f)

@@ -408,6 +408,9 @@ fun PublicRouteDetailScreen(
                         Box {
                             StaticMapPreview(
                                 polyline = route.trackPolyline,
+                                thumbnailUrl = com.nyasar.app.data.supabase.RouteThumbnails.publicUrl(
+                                    route.userId, route.id
+                                ),
                                 replayKey = heroReplayNonce,
                                 modifier = Modifier
                                     .fillMaxWidth()

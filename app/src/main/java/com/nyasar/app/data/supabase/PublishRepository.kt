@@ -7,7 +7,10 @@ import com.nyasar.app.data.db.ActivityPointEntity
 import com.nyasar.app.data.db.RouteEntity
 import com.nyasar.app.data.db.WaypointEntity
 import com.nyasar.app.gpx.GpxExporter
+import com.nyasar.app.gpx.model.TrackPoint
+import com.nyasar.app.map.RouteThumbnailRenderer
 import com.nyasar.app.publish.PolylineEncoder
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.postgrest
@@ -227,12 +230,22 @@ class PublishRepository {
             Log.e(TAG, "gpx export failed", e)
             return PublishOutcome.Failure(PublishError.UNKNOWN)
         }
-        return uploadPipeline(client, row, gpxBytes)
+        // Gambar peta kecil (WebP) untuk kartu Explore/hero publik — hanya
+        // untuk rute publik, best-effort. Gagal/offline → null (tanpa gambar).
+        val thumbnail = if (input.isPublic) {
+            val trackPoints = input.points.map {
+                TrackPoint(lat = it.lat, lon = it.lon, elevationM = it.elevationM)
+            }
+            withTimeoutOrNull(THUMBNAIL_TIMEOUT_MS) {
+                RouteThumbnailRenderer.renderWebP(context, trackPoints)
+            }
+        } else null
+        return uploadPipeline(client, row, gpxBytes, thumbnail)
     }
 
     /** Publish an imported GPX route from the Library (sisa Slice 1). The
      *  route's ORIGINAL local GPX file is uploaded verbatim. */
-    suspend fun publishRoute(input: RoutePublishInput): PublishOutcome {
+    suspend fun publishRoute(input: RoutePublishInput, context: Context? = null): PublishOutcome {
         if (!SupabaseClientProvider.isConfigured) {
             return PublishOutcome.Failure(PublishError.NOT_CONFIGURED)
         }
@@ -287,7 +300,14 @@ class PublishRepository {
             Log.e(TAG, "reading local gpx failed: ${input.route.localGpxFilePath}", e)
             return PublishOutcome.Failure(PublishError.UNKNOWN)
         }
-        return uploadPipeline(client, row, gpxBytes)
+        // Gambar peta kecil best-effort; context null (pemanggil lama) → skip.
+        val thumbnail = if (context != null && input.isPublic) {
+            val trackPoints = input.trackPoints.map { TrackPoint(lat = it.first, lon = it.second) }
+            withTimeoutOrNull(THUMBNAIL_TIMEOUT_MS) {
+                RouteThumbnailRenderer.renderWebP(context, trackPoints)
+            }
+        } else null
+        return uploadPipeline(client, row, gpxBytes, thumbnail)
     }
 
     /** Probe: the cloud routes row id for a source key, or null. Used by
@@ -423,7 +443,8 @@ class PublishRepository {
     private suspend fun uploadPipeline(
         client: io.github.jan.supabase.SupabaseClient,
         row: RouteInsertRow,
-        gzippedGpx: ByteArray
+        gzippedGpx: ByteArray,
+        thumbnailWebp: ByteArray? = null
     ): PublishOutcome {
         // 2: routes INSERT (RETURNING id).
         val inserted = try {
@@ -487,6 +508,19 @@ class PublishRepository {
             }
         } catch (e: Exception) {
             Log.e(TAG, "gpx_file_url backfill failed (non-fatal) for ${inserted.id}", e)
+        }
+
+        // 5: gambar peta kecil WebP → bucket publik yang sama, path
+        // {userId}/{routeId}.webp. Best-effort: gagal tidak membatalkan publish.
+        if (row.isPublic && thumbnailWebp != null) {
+            try {
+                withContext(Dispatchers.IO) {
+                    val bucket = client.pluginManager.getPlugin(Storage)[RouteThumbnails.BUCKET]
+                    bucket.upload(RouteThumbnails.objectPath(row.userId, inserted.id), thumbnailWebp)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "thumbnail upload failed (non-fatal) for ${inserted.id}: ${e.message}")
+            }
         }
 
         return PublishOutcome.Success(routeId = inserted.id, gpxUrl = gpxUrl)
@@ -641,5 +675,9 @@ class PublishRepository {
          *  marker. Public so other repositories can route on it — see
          *  BrowseRepository.downloadGpx. */
         const val PRIVATE_PATH_PREFIX = "private:"
+
+        /** Batas waktu menggambar gambar peta kecil saat publish — publish
+         *  tetap jalan tanpa gambar bila peta dasar lambat dimuat. */
+        private const val THUMBNAIL_TIMEOUT_MS = 10_000L
     }
 }

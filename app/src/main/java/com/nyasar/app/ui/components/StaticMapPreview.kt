@@ -434,7 +434,12 @@ fun StaticMapPreview(
     modifier: Modifier = Modifier,
     maxZoom: Int = 14,
     /** Naikkan angka ini untuk memutar ulang animasi garis rute. */
-    replayKey: Int = 0
+    replayKey: Int = 0,
+    /** URL gambar peta kecil yang sudah dirender saat rute dipublikasikan
+     *  (gaya Strava: gambar disimpan di Supabase Storage). Bila ada dan
+     *  termuat, gambar ini langsung dipakai; bila gagal, kembali ke render
+     *  lokal (snapshot MapLibre) seperti sebelumnya. */
+    thumbnailUrl: String? = null
 ) {
     val points = remember(polyline) { BrowseRepository.decodeTrack(polyline) }
     // Garis rute gaya Strava: oranye solid dari aksen rekam Nyasar, tanpa
@@ -461,8 +466,32 @@ fun StaticMapPreview(
     var rendered by remember { mutableStateOf<Bitmap?>(null) }
     // true = bitmap hasil fallback raster yang garisnya sudah di-bake.
     var bitmapHasTrace by remember { mutableStateOf(false) }
+    // Gambar peta kecil dari server (bila ada). Gagal sekali → render lokal.
+    var thumbnail by remember(thumbnailUrl) { mutableStateOf<Bitmap?>(null) }
+    var thumbnailFailed by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl == null) }
+    val allowLocalRender = thumbnailUrl == null || thumbnailFailed
 
-    DisposableEffect(points, canvasW, canvasH, traceColor) {
+    LaunchedEffect(thumbnailUrl) {
+        val url = thumbnailUrl ?: return@LaunchedEffect
+        rendered = null
+        bitmapHasTrace = false
+        val mem = RouteThumbCache.memory.get(url)
+        if (mem != null) {
+            thumbnail = mem
+            thumbnailFailed = false
+            return@LaunchedEffect
+        }
+        val bmp = withContext(Dispatchers.IO) { RouteThumbCache.load(context, url) }
+        if (bmp != null) {
+            RouteThumbCache.memory.put(url, bmp)
+            thumbnail = bmp
+            thumbnailFailed = false
+        } else {
+            thumbnailFailed = true
+        }
+    }
+
+    DisposableEffect(points, canvasW, canvasH, traceColor, thumbnailUrl, thumbnailFailed) {
         val w = canvasW
         val h = canvasH
         var snapshotter: MapSnapshotter? = null
@@ -470,7 +499,7 @@ fun StaticMapPreview(
         // Izin antrean harus dilepas juga saat kartu dibuang dari komposisi
         // (snapshotter di-cancel tanpa callback sukses/gagal).
         var queueToken: java.util.concurrent.atomic.AtomicBoolean? = null
-        if (points.size >= 2 && w >= 8f && h >= 8f) {
+        if (allowLocalRender && points.size >= 2 && w >= 8f && h >= 8f) {
             // Snapshot kini peta dasar saja — garis rute digambar Compose di
             // atasnya supaya bisa dianimasikan. "ofm3-": bitmap lama masih
             // menyimpan garis di dalam gambarnya. Varian "ofm3r-" = fallback
@@ -610,6 +639,7 @@ fun StaticMapPreview(
     // Bitmap dibungkus SEKALI per snapshot, bukan per frame: asImageBitmap()
     // di dalam blok Canvas dulu mengalokasikan objek baru setiap kali kartu
     // digambar, dan kartu digambar ulang tiap frame selama scroll.
+    val thumbImage = remember(thumbnail) { thumbnail?.asImageBitmap() }
     val renderedImage = remember(rendered) { rendered?.asImageBitmap() }
 
     // Proyeksi titik ke piksel view memakai kamera yang sama dengan yang
@@ -653,6 +683,18 @@ fun StaticMapPreview(
                 // blank while the map renders or when there is no signal.
                 drawRect(fallbackBg)
                 val dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                if (thumbImage != null) {
+                    // Gambar dari server sudah berisi peta + garis rute.
+                    drawImage(
+                        image = thumbImage,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(thumbImage.width, thumbImage.height),
+                        dstOffset = IntOffset.Zero,
+                        dstSize = dstSize,
+                        filterQuality = FilterQuality.Medium
+                    )
+                    return@drawBehind
+                }
                 renderedImage?.let { bmp ->
                     // Map ready → draw the base map. FilterQuality.None:
                     // bitmap-nya sudah dibuat seukuran canvas, jadi resample
@@ -679,7 +721,74 @@ fun StaticMapPreview(
 
 /** OpenFreeMap Liberty — keyless, unlimited (see BasemapCatalog), and the
  *  same style the app's interactive map screens already load successfully. */
-private const val SNAPSHOT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+internal const val SNAPSHOT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+
+/**
+ * Cache gambar peta kecil rute publik (diunggah saat publish ke Supabase
+ * Storage): memori + disk. Gagal sekali per URL per sesi tidak dicoba ulang
+ * berulang kali — pemanggil langsung memakai render lokal.
+ */
+private object RouteThumbCache {
+    val memory = LruCache<String, Bitmap>(24)
+    private val failed = java.util.Collections.synchronizedSet(HashSet<String>())
+    private const val MAX_FILES = 200
+
+    fun load(context: Context, url: String): Bitmap? {
+        if (url in failed) return null
+        val dir = File(context.cacheDir, "route_thumbs").also { it.mkdirs() }
+        val name = Integer.toHexString(url.hashCode())
+        val file = File(dir, "$name.webp")
+        if (file.exists()) {
+            BitmapFactory.decodeFile(file.absolutePath)?.let { bmp ->
+                file.setLastModified(System.currentTimeMillis())
+                return bmp
+            }
+        }
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                instanceFollowRedirects = true
+            }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    if (code == 404 || code == 403 || code == 400) failed.add(url)
+                    return null
+                }
+                val bytes = conn.inputStream.use { it.readBytes() }
+                if (bytes.size > 400_000) {
+                    failed.add(url)
+                    return null
+                }
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bmp == null) {
+                    failed.add(url)
+                    null
+                } else {
+                    try {
+                        file.writeBytes(bytes)
+                        prune(dir)
+                    } catch (_: Exception) {
+                    }
+                    bmp
+                }
+            } finally {
+                conn.disconnect()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun prune(dir: File) {
+        val files = dir.listFiles() ?: return
+        if (files.size <= MAX_FILES) return
+        files.sortedBy { it.lastModified() }
+            .take(files.size - MAX_FILES + 40)
+            .forEach { it.delete() }
+    }
+}
 
 /** Jeda sebelum snapshotter sebuah kartu dimulai. 240ms > durasi transisi tab
  *  (NyasarMotion.BASE_MS = 220): boot renderer native + konteks GL tidak

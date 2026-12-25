@@ -170,6 +170,8 @@ fun ActivityDetailScreen(
     // Full-screen map state + fit padding (browse-detail parity). Declared
     // here (screen scope) so the overlay can draw over the whole Scaffold.
     var activityMapExpanded by remember { mutableStateOf(false) }
+    // Tombol putar di peta: memutar ulang animasi garis rute.
+    var activityReplayNonce by remember { mutableStateOf(0) }
     androidx.activity.compose.BackHandler(enabled = activityMapExpanded) {
         activityMapExpanded = false
     }
@@ -383,7 +385,9 @@ fun ActivityDetailScreen(
                                     track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
                                     actualTrack = if (state.plannedTrack.isNotEmpty()) state.actualTrack else emptyList(),
                                     userWaypoints = state.waypointsDuringActivity,
-                                    waypointsVisible = waypointsVisible
+                                    waypointsVisible = waypointsVisible,
+                                    showTrackEndpoints = true,
+                                    replayKey = activityReplayNonce
                                 )
                                 Surface(
                                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -403,6 +407,14 @@ fun ActivityDetailScreen(
                                         )
                                     }
                                 }
+                                // Tombol putar — sama seperti peta preview lain.
+                                com.nyasar.app.ui.components.RouteMapReplayButton(
+                                    onClick = { activityReplayNonce++ },
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .navigationBarsPadding()
+                                        .padding(start = 16.dp, bottom = 16.dp)
+                                )
                                 // Layer picker — bottom-right like every other
                                 // map screen (Home/RoutePreview/DrawRoute/browse
                                 // detail); same button + sheet, same persisted
@@ -584,6 +596,8 @@ private fun ActivityDetailContent(
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState()
 ) {
     var scrubbedPoint by remember { mutableStateOf<ElevationPoint?>(null) }
+    // Tombol putar di peta hero: memutar ulang animasi garis rute.
+    var replayNonce by remember { mutableStateOf(0) }
     var showSplits by remember { mutableStateOf(false) }
     var showGpsDetail by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -601,13 +615,9 @@ private fun ActivityDetailContent(
         // Preview). Tap-anywhere + expand button open the full-screen map,
         // same two entry points as the other detail screens.
         if (actualTrack.isNotEmpty() || plannedTrack.isNotEmpty()) {
-            // Peta hero sebagai kartu membulat berjarak tepi (bentuk peta
-            // detail Strava), bukan full-bleed menempel layar.
-            Box(
-                Modifier
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    .clip(RoundedCornerShape(NyasarRadius.card))
-            ) {
+            // Peta hero 240dp penuh selebar layar — sama dengan detail rute
+            // publik dan Preview rute.
+            Box(Modifier.fillMaxWidth()) {
             NyasarMapView(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -617,6 +627,8 @@ private fun ActivityDetailContent(
                 fitBoundsPaddingPx = heroFitPaddingPx,
                 track = if (plannedTrack.isNotEmpty()) plannedTrack else actualTrack,
                 actualTrack = if (plannedTrack.isNotEmpty()) actualTrack else emptyList(),
+                showTrackEndpoints = true,
+                replayKey = replayNonce,
                 highlightPoint = scrubbedPoint?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lon) },
                 userWaypoints = waypointsDuringActivity,
                 waypointsVisible = waypointsVisible,
@@ -644,6 +656,13 @@ private fun ActivityDetailContent(
                     )
                 }
             }
+            // Tombol putar — memutar ulang animasi garis rute.
+            com.nyasar.app.ui.components.RouteMapReplayButton(
+                onClick = { replayNonce++ },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            )
             }
             // Legend BELOW the map, not floating on it: inside the Box it sat
             // on top of the basemap's own labels/attribution and was unreadable.

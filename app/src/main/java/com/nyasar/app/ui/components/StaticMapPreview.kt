@@ -432,7 +432,9 @@ val LocalFeedScrollState = compositionLocalOf<LazyListState?> { null }
 fun StaticMapPreview(
     polyline: String,
     modifier: Modifier = Modifier,
-    maxZoom: Int = 14
+    maxZoom: Int = 14,
+    /** Naikkan angka ini untuk memutar ulang animasi garis rute. */
+    replayKey: Int = 0
 ) {
     val points = remember(polyline) { BrowseRepository.decodeTrack(polyline) }
     // Garis rute gaya Strava: oranye solid dari aksen rekam Nyasar, tanpa
@@ -627,7 +629,7 @@ fun StaticMapPreview(
     }
     // Animasi gaya Strava: garis menggambar dirinya sekali dari awal ke akhir.
     val traceProgress = remember { Animatable(0f) }
-    LaunchedEffect(points) {
+    LaunchedEffect(points, replayKey) {
         traceProgress.snapTo(0f)
         traceProgress.animateTo(
             targetValue = 1f,

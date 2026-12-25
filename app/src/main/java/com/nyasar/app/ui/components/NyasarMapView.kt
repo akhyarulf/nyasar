@@ -344,7 +344,10 @@ fun NyasarMapView(
      *  elevation chart) so the track's south end renders ABOVE the card
      *  instead of underneath it. 0 keeps the uniform [fitBoundsPaddingPx]
      *  fit every other call site relies on. */
-    fitBoundsExtraBottomPx: Int = 0
+    fitBoundsExtraBottomPx: Int = 0,
+    /** Naikkan angka ini untuk memutar ulang animasi garis rute (tombol
+     *  putar di peta preview). */
+    replayKey: Int = 0
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // Shared mode: one process-wide MapView (see SharedMapHolder + [shared]).
@@ -1208,6 +1211,19 @@ fun NyasarMapView(
     val motionEnabledForTrack = com.nyasar.app.ui.theme.LocalNyasarMotionEnabled.current
     LaunchedEffect(trackAnimRevision) {
         if (trackAnimRevision == 0 || track.size < 2) return@LaunchedEffect
+        val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
+            mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
+        }
+        val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
+            map.getStyle { s -> if (cont.isActive) cont.resume(s) }
+        } ?: return@LaunchedEffect
+        runCatching { animateTrackGrowth(style, track, motionEnabledForTrack) }
+    }
+
+    // Tombol putar di peta preview: naikkan replayKey untuk memutar ulang
+    // animasi garis rute dari titik mulai ke finis.
+    LaunchedEffect(replayKey) {
+        if (replayKey == 0 || track.size < 2) return@LaunchedEffect
         val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
             mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
         }

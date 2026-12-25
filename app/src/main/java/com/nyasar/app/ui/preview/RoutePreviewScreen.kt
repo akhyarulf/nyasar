@@ -171,6 +171,8 @@ fun RoutePreviewScreen(
     // ---------------------------------------------------------------------------
     var mapExpanded by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
+    // Tombol putar di peta: memutar ulang animasi garis rute.
+    var replayNonce by remember { mutableStateOf(0) }
     // Two live MapView instances (collapsed + full-screen overlay): each
     // NyasarMapView(shared = false) owns a real GL surface, so when the
     // overlay mounts it must NOT steal the shared `activeMap` routing —
@@ -391,6 +393,7 @@ fun RoutePreviewScreen(
                 // complete for the active basemap's style, gray = downloading.
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
+                replayKey = replayNonce,
                 track = state.track,
                 // This screen always shows the PLANNED route — keep the app
                 // blue. The full-load heuristic without an actualTrack reads
@@ -481,6 +484,14 @@ fun RoutePreviewScreen(
                     }
                 )
             }
+
+            // Tombol putar — memutar ulang animasi garis rute (bentuk Strava).
+            com.nyasar.app.ui.components.RouteMapReplayButton(
+                onClick = { replayNonce++ },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 16.dp)
+            )
         }
 
         // ============================= DATA SECTION ==============================
@@ -764,6 +775,7 @@ fun RoutePreviewScreen(
                 myRoutes = myRouteLines,
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
+                replayKey = replayNonce,
                 track = state.track,
                 // Start/finish dots (the static browse preview has them, this
                 // live map didn't — so the blue line had no direction).
@@ -853,6 +865,16 @@ fun RoutePreviewScreen(
                     onClick = { viewModel.centerOnLocation() }
                 )
             }
+
+            // Tombol putar di peta penuh.
+            com.nyasar.app.ui.components.RouteMapReplayButton(
+                onClick = { replayNonce++ },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .offset(y = -(elevationCardHeightDp + 12.dp))
+                    .padding(start = 12.dp)
+            )
 
             // --- Elevation card: floating at the bottom of the full map —
             // --- same ElevationSection chart as before (identical component,

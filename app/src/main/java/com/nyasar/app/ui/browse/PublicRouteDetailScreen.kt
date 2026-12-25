@@ -142,6 +142,8 @@ fun PublicRouteDetailScreen(
     // detail exactly as left. Map engine = the real NyasarMapView GL
     // surface (pan/zoom/bearing), not the static snapshot.
     var mapExpanded by remember { mutableStateOf(false) }
+    // Tombol putar di peta: memutar ulang animasi garis rute.
+    var heroReplayNonce by remember { mutableStateOf(0) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
 
     // Layer-picker state for the fullscreen map (2026-09 user request):
@@ -400,10 +402,18 @@ fun PublicRouteDetailScreen(
                         Box {
                             StaticMapPreview(
                                 polyline = route.trackPolyline,
+                                replayKey = heroReplayNonce,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(240.dp)
                                     .clickable { mapExpanded = true }
+                            )
+                            // Tombol putar — memutar ulang animasi garis rute.
+                            com.nyasar.app.ui.components.RouteMapReplayButton(
+                                onClick = { heroReplayNonce++ },
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(12.dp)
                             )
                             Surface(
                                 shape = CircleShape,
@@ -953,7 +963,8 @@ fun PublicRouteDetailScreen(
                 activeOverlays = activeOverlays,
                 myRoutes = myRouteLines,
                 track = ready.track,
-                showTrackEndpoints = true
+                showTrackEndpoints = true,
+                replayKey = heroReplayNonce
             )
             Row(
                 modifier = Modifier
@@ -976,6 +987,14 @@ fun PublicRouteDetailScreen(
                     }
                 }
             }
+            // Tombol putar di peta penuh.
+            com.nyasar.app.ui.components.RouteMapReplayButton(
+                onClick = { heroReplayNonce++ },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, bottom = 16.dp)
+            )
             // Layer picker — bottom-right like EVERY other map screen (Home,
             // RoutePreview, DrawRoute all stack their controls at BottomEnd;
             // the top-left slot was this screen's one-off, fixed 2026-09).

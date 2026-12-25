@@ -481,9 +481,12 @@ fun RoutePreviewScreen(
                 )
             }
 
-            // Tombol putar — memutar ulang animasi garis rute (bentuk Strava).
+            // Tombol putar — animasi garis rute dengan kamera miring 3D.
             com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = { replayNonce++ },
+                onClick = {
+                    replayNonce++
+                    is3D = com.nyasar.app.ui.components.tiltMap3D(collapsedMapInstance)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp)
@@ -866,9 +869,12 @@ fun RoutePreviewScreen(
                 )
             }
 
-            // Tombol putar di peta penuh.
+            // Tombol putar di peta penuh — animasi garis dengan kamera 3D.
             com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = { replayNonce++ },
+                onClick = {
+                    replayNonce++
+                    is3D = com.nyasar.app.ui.components.tiltMap3D(fullscreenMapInstance)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()

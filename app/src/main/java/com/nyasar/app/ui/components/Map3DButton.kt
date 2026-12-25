@@ -61,6 +61,23 @@ fun Map3DButton(
 }
 
 /**
+ * Miringkan kamera ke mode 3D (55°) kalau belum miring. Peta yang sudah
+ * miring dibiarkan apa adanya. Mengembalikan true bila peta miring.
+ * Dipakai tombol putar di Preview rute / Detail rute publik: animasi garis
+ * berjalan dengan kamera miring 3D.
+ */
+fun tiltMap3D(map: MapLibreMap?): Boolean {
+    map ?: return false
+    val cam = map.cameraPosition
+    if (cam.tilt >= MAP_3D_TILT_DEG / 2.0) return true
+    val position = CameraPosition.Builder(cam)
+        .tilt(MAP_3D_TILT_DEG)
+        .build()
+    map.animateCamera(CameraUpdateFactory.newCameraPosition(position), 600)
+    return true
+}
+
+/**
  * Miringkan kamera ke mode 3D (55°), atau kembali datar (0°) kalau sudah
  * miring. Mengembalikan true bila peta sekarang dalam mode 3D.
  */

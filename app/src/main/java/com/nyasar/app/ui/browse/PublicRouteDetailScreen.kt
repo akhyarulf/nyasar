@@ -147,6 +147,8 @@ fun PublicRouteDetailScreen(
     // Mode 3D: tombol di peta hero membuka peta penuh lalu memiringkan kamera.
     var is3D by remember { mutableStateOf(false) }
     var pending3D by remember { mutableStateOf(false) }
+    // Tombol putar di peta hero: buka peta penuh miring lalu animasikan garis.
+    var pendingPlay by remember { mutableStateOf(false) }
     var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
 
@@ -412,9 +414,14 @@ fun PublicRouteDetailScreen(
                                     .height(240.dp)
                                     .clickable { mapExpanded = true }
                             )
-                            // Tombol putar — memutar ulang animasi garis rute.
+                            // Tombol putar — buka peta penuh dalam mode 3D lalu
+                            // animasikan garis rute dari mulai ke finis.
                             com.nyasar.app.ui.components.RouteMapReplayButton(
-                                onClick = { heroReplayNonce++ },
+                                onClick = {
+                                    pendingPlay = true
+                                    pending3D = true
+                                    mapExpanded = true
+                                },
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(12.dp)
@@ -972,9 +979,14 @@ fun PublicRouteDetailScreen(
                 onMapReady = { map ->
                     expandedMapInstance = map
                     if (pending3D) {
-                        val alreadyTilted = map.cameraPosition.tilt > 5.0
-                        if (!alreadyTilted) is3D = com.nyasar.app.ui.components.toggleMap3D(map)
+                        is3D = com.nyasar.app.ui.components.tiltMap3D(map)
                         pending3D = false
+                    }
+                    if (pendingPlay) {
+                        pendingPlay = false
+                        // Naikkan setelah peta siap agar animasi garis berjalan
+                        // dengan kamera miring 3D.
+                        heroReplayNonce++
                     }
                 }
             )
@@ -999,9 +1011,12 @@ fun PublicRouteDetailScreen(
                     }
                 }
             }
-            // Tombol putar di peta penuh.
+            // Tombol putar di peta penuh — animasi garis dengan kamera 3D.
             com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = { heroReplayNonce++ },
+                onClick = {
+                    heroReplayNonce++
+                    is3D = com.nyasar.app.ui.components.tiltMap3D(expandedMapInstance)
+                },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()

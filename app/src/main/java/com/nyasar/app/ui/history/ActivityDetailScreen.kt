@@ -419,6 +419,15 @@ fun ActivityDetailScreen(
                                         .navigationBarsPadding()
                                         .padding(start = 16.dp, bottom = 16.dp)
                                 )
+                                // Angka jarak + elevasi yang naik selama animasi.
+                                com.nyasar.app.ui.components.RouteReplayStats(
+                                    track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
+                                    replayKey = activityReplayNonce,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .statusBarsPadding()
+                                        .padding(top = 12.dp)
+                                )
                                 // Layer picker — bottom-right like every other
                                 // map screen (Home/RoutePreview/DrawRoute/browse
                                 // detail); same button + sheet, same persisted
@@ -682,6 +691,14 @@ private fun ActivityDetailContent(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 64.dp)
+            )
+            // Angka jarak + elevasi yang naik selama animasi garis.
+            com.nyasar.app.ui.components.RouteReplayStats(
+                track = if (plannedTrack.isNotEmpty()) plannedTrack else actualTrack,
+                replayKey = replayNonce,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(12.dp)
             )
             }
             // Legend BELOW the map, not floating on it: inside the Box it sat

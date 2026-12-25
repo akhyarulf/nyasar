@@ -31,3 +31,4 @@ build/
 artifacts/
 *.apk
 .idea/
+node_modules/

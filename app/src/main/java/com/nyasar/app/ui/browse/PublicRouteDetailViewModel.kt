@@ -149,6 +149,32 @@ class PublicRouteDetailViewModel(application: Application) : AndroidViewModel(ap
     private val _state = MutableStateFlow<State>(State.Loading)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Rute yang sudah dicoba diisi gambar WebP-nya selama ViewModel ini hidup
+     *  (satu percobaan per rute, jadi refresh tidak memicu render berulang). */
+    private val thumbnailHealAttempted = HashSet<String>()
+
+    /** Pemilik membuka rute publik LAMA yang belum punya gambar peta kecil →
+     *  gambar sekali di HP ini lalu unggah dengan sesi login pemilik (best-
+     *  effort, di latar belakang, tanpa mengganggu tampilan). Rute orang lain,
+     *  rute privat, dan rute yang gambarnya sudah ada tidak disentuh. */
+    private fun healThumbnailIfOwner(route: BrowseRepository.RouteDetail, track: List<TrackPoint>) {
+        if (!route.isPublic) return
+        if (!thumbnailHealAttempted.add(route.id)) return
+        val client = SupabaseClientProvider.client
+        val uid = client.auth.currentUserOrNull()?.id
+        if (uid == null || uid != route.userId) return
+        val appContext = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            com.nyasar.app.data.supabase.RouteThumbnails.healMissing(
+                client = client,
+                context = appContext,
+                routeId = route.id,
+                userId = uid,
+                track = track
+            )
+        }
+    }
+
     private val _download = MutableStateFlow<DownloadState>(DownloadState.Idle)
     val download: StateFlow<DownloadState> = _download.asStateFlow()
 
@@ -237,6 +263,12 @@ class PublicRouteDetailViewModel(application: Application) : AndroidViewModel(ap
                 else -> s
             }
             _visibilityPending.value = false
+            // Baru dijadikan publik: rute lama belum punya gambar peta kecil.
+            if (settled && isPublic) {
+                (_state.value as? State.Ready)?.let { s ->
+                    healThumbnailIfOwner(s.route, s.track)
+                }
+            }
         }
     }
 
@@ -583,10 +615,12 @@ class PublicRouteDetailViewModel(application: Application) : AndroidViewModel(ap
             }
             when (val outcome = repository.detail(SupabaseClientProvider.client, routeId)) {
                 is BrowseRepository.DetailOutcome.Success -> {
+                    val track = BrowseRepository.decodeTrack(outcome.route.trackPolyline)
                     _state.value = State.Ready(
                         route = outcome.route,
-                        track = BrowseRepository.decodeTrack(outcome.route.trackPolyline)
+                        track = track
                     )
+                    healThumbnailIfOwner(outcome.route, track)
                 }
                 is BrowseRepository.DetailOutcome.Failure -> {
                     _state.value = State.Error(errorResFor(outcome.error))
@@ -612,11 +646,15 @@ class PublicRouteDetailViewModel(application: Application) : AndroidViewModel(ap
         viewModelScope.launch {
             val client = SupabaseClientProvider.client
             when (val outcome = repository.detail(client, routeId)) {
-                is BrowseRepository.DetailOutcome.Success -> _state.value = State.Ready(
-                    route = outcome.route,
-                    track = BrowseRepository.decodeTrack(outcome.route.trackPolyline),
-                    isRefreshing = false
-                )
+                is BrowseRepository.DetailOutcome.Success -> {
+                    val track = BrowseRepository.decodeTrack(outcome.route.trackPolyline)
+                    _state.value = State.Ready(
+                        route = outcome.route,
+                        track = track,
+                        isRefreshing = false
+                    )
+                    healThumbnailIfOwner(outcome.route, track)
+                }
                 is BrowseRepository.DetailOutcome.Failure -> {
                     (_state.value as? State.Ready)?.let { s ->
                         _state.value = s.copy(isRefreshing = false)

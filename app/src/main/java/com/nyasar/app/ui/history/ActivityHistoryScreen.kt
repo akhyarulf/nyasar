@@ -1,6 +1,9 @@
 package com.nyasar.app.ui.history
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,6 +68,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.nyasar.app.ui.components.EmptyState
 import com.nyasar.app.ui.components.LocalFeedScrollState
+import com.nyasar.app.ui.components.drawRouteTrace
 import kotlinx.coroutines.flow.first
 import com.nyasar.app.ui.components.pressScale
 import com.nyasar.app.ui.theme.LocalFeedCanvas
@@ -601,6 +605,15 @@ private fun ActivityCard(
     val context = LocalContext.current
     val provider = remember { TileProviderFactory.default() }
     var mapSnapshotResult by remember { mutableStateOf<MapSnapshotResult?>(null) }
+    // Garis rute gaya Strava: menggambar dirinya sekali dari awal ke akhir.
+    val routeProgress = remember { Animatable(0f) }
+    LaunchedEffect(activity.id, mapSnapshotResult) {
+        routeProgress.snapTo(0f)
+        routeProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+        )
+    }
     val feedListState = LocalFeedScrollState.current
     LaunchedEffect(activity.id, thumbnail) {
         val track = thumbnail ?: return@LaunchedEffect
@@ -787,7 +800,6 @@ private fun ActivityCard(
                         // up misaligned or nearly invisible depending on how far
                         // the bitmap's native resolution diverged from the
                         // on-screen size.
-                        val routeLineColor = MaterialTheme.colorScheme.primary
                         // Fallback grid color (derived from onSurface, not hardcoded
                         // black): 0x18000000 vanished against the dark theme's
                         // near-black card background. Hoisted out of the Canvas:
@@ -837,7 +849,7 @@ private fun ActivityCard(
                                             }
                                         }
                                         routePath?.let {
-                                            drawPath(it, color = routeLineColor, style = Stroke(width = 6f))
+                                            drawRouteTrace(path = it, progress = routeProgress.value)
                                         }
                                     }
                                 }

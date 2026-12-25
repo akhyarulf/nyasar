@@ -7,11 +7,15 @@ import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Path as AndroidPath
 import android.util.LruCache
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -20,7 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -35,7 +39,7 @@ import com.nyasar.app.BuildConfig
 import com.nyasar.app.data.supabase.BrowseRepository
 import com.nyasar.app.gpx.model.TrackPoint
 import com.nyasar.app.ui.browse.trackPath
-import com.nyasar.app.ui.theme.NyasarTrackGreen
+import com.nyasar.app.ui.theme.RecordAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,6 +59,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -258,7 +263,7 @@ private object ExploreSnapshotQueue {
  */
 private object ExploreSnapshotDiskCache {
     private const val DIR = "explore_previews"
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MAX_FILES = 80
     private const val PRUNE_TO = 60
 
@@ -430,9 +435,9 @@ fun StaticMapPreview(
     maxZoom: Int = 14
 ) {
     val points = remember(polyline) { BrowseRepository.decodeTrack(polyline) }
-    // Map trace, not the UI accent — see NyasarTrackGreen: the sage primary
-    // disappears against the basemap's pale green.
-    val traceColor = NyasarTrackGreen
+    // Garis rute gaya Strava: oranye solid dari aksen rekam Nyasar, tanpa
+    // casing. Bentuk, penanda, dan animasinya mengikuti Strava.
+    val traceColor = RecordAccent
     val fallbackBg = MaterialTheme.colorScheme.surfaceVariant
     val density = LocalDensity.current
     // Trace stroke in VIEW px (converted to bitmap px inside the renderer).
@@ -452,6 +457,8 @@ fun StaticMapPreview(
     var canvasW by remember { mutableStateOf(0f) }
     var canvasH by remember { mutableStateOf(0f) }
     var rendered by remember { mutableStateOf<Bitmap?>(null) }
+    // true = bitmap hasil fallback raster yang garisnya sudah di-bake.
+    var bitmapHasTrace by remember { mutableStateOf(false) }
 
     DisposableEffect(points, canvasW, canvasH, traceColor) {
         val w = canvasW
@@ -462,12 +469,18 @@ fun StaticMapPreview(
         // (snapshotter di-cancel tanpa callback sukses/gagal).
         var queueToken: java.util.concurrent.atomic.AtomicBoolean? = null
         if (points.size >= 2 && w >= 8f && h >= 8f) {
-            // awalan "ofm2-": bitmaps lama dirender dengan plafon zoom 16,
-            // jadi tanpa awalan baru kartu yang sudah pernah dilihat tetap
-            // menampilkan rute kecil sebagai titik walau kodenya sudah benar.
-            val key = "ofm2-${points.hashCode()}-${w.toInt()}x${h.toInt()}-${traceColor.toArgbCompat()}"
-            val cached = StaticTileCache.lru.get(key)
+            // Snapshot kini peta dasar saja — garis rute digambar Compose di
+            // atasnya supaya bisa dianimasikan. "ofm3-": bitmap lama masih
+            // menyimpan garis di dalam gambarnya. Varian "ofm3r-" = fallback
+            // raster yang garisnya di-bake (tidak dianimasikan).
+            val suffix = "${points.hashCode()}-${w.toInt()}x${h.toInt()}"
+            val baseKey = "ofm3-$suffix"
+            val bakedKey = "ofm3r-$suffix"
+            val cachedBase = StaticTileCache.lru.get(baseKey)
+            val cachedBaked = if (cachedBase == null) StaticTileCache.lru.get(bakedKey) else null
+            val cached = cachedBase ?: cachedBaked
             if (cached != null) {
+                bitmapHasTrace = cachedBaked != null
                 rendered = cached
             } else {
                 // Snapshotter baru dimulai setelah jeda singkat. Membuat
@@ -492,12 +505,22 @@ fun StaticMapPreview(
                     // Level dua: cache disk. Dibaca SEBELUM menyentuh renderer,
                     // supaya pembukaan app berikutnya tidak perlu GL maupun
                     // unduh tile sama sekali untuk kartu yang sama.
-                    val fromDisk = withContext(Dispatchers.IO) {
-                        ExploreSnapshotDiskCache.read(context, key)
+                    val diskBase = withContext(Dispatchers.IO) {
+                        ExploreSnapshotDiskCache.read(context, baseKey)
                     }
-                    if (fromDisk != null) {
-                        StaticTileCache.lru.put(key, fromDisk)
-                        rendered = fromDisk
+                    if (diskBase != null) {
+                        StaticTileCache.lru.put(baseKey, diskBase)
+                        bitmapHasTrace = false
+                        rendered = diskBase
+                        return@launch
+                    }
+                    val diskBaked = withContext(Dispatchers.IO) {
+                        ExploreSnapshotDiskCache.read(context, bakedKey)
+                    }
+                    if (diskBaked != null) {
+                        StaticTileCache.lru.put(bakedKey, diskBaked)
+                        bitmapHasTrace = true
+                        rendered = diskBaked
                         return@launch
                     }
 
@@ -527,37 +550,22 @@ fun StaticMapPreview(
                     ).also { snap ->
                         snap.start(
                             { snapshot ->
-                                // Proyeksi titik di thread callback (murah:
-                                // hanya trig, O(n)), lalu copy bitmap + gambar
-                                // trace di Dispatchers.Default. base.copy()
-                                // untuk kartu full-width itu beberapa MB —
-                                // dulu seluruh rangkaian ini jalan di main
-                                // thread dan memblok frame transisi.
-                                val projected = FloatArray(points.size * 2)
-                                points.forEachIndexed { i, p ->
-                                    val px = snapshot.pixelForLatLng(LatLng(p.lat, p.lon))
-                                    projected[i * 2] = px.x
-                                    projected[i * 2 + 1] = px.y
-                                }
+                                // Peta dasar saja; garis rute dianimasikan oleh
+                                // Compose di atasnya (lihat drawRouteTrace).
                                 scope.launch {
                                     val bmp = withContext(Dispatchers.Default) {
                                         try {
-                                            drawTraceOnSnapshot(
-                                                base = snapshot.bitmap,
-                                                projectedPx = projected,
-                                                ratio = pixelRatio,
-                                                strokeViewPx = strokeViewPx,
-                                                traceColorArgb = traceColor.copy(alpha = 1f).toArgbCompat()
-                                            )
+                                            snapshot.bitmap.copy(Bitmap.Config.ARGB_8888, true)
                                         } catch (_: Exception) {
                                             null
                                         }
                                     }
                                     if (bmp != null) {
-                                        StaticTileCache.lru.put(key, bmp)
+                                        StaticTileCache.lru.put(baseKey, bmp)
+                                        bitmapHasTrace = false
                                         rendered = bmp
                                         withContext(Dispatchers.IO) {
-                                            ExploreSnapshotDiskCache.write(context, key, bmp)
+                                            ExploreSnapshotDiskCache.write(context, baseKey, bmp)
                                         }
                                     }
                                     // Render selesai → giliran renderer berikutnya.
@@ -573,10 +581,11 @@ fun StaticMapPreview(
                                         renderRasterFallback(points, w, h, maxZoom, apiKey, strokeViewPx, traceColor)
                                     }
                                     if (bmp != null) {
-                                        StaticTileCache.lru.put(key, bmp)
+                                        StaticTileCache.lru.put(bakedKey, bmp)
+                                        bitmapHasTrace = true
                                         rendered = bmp
                                         withContext(Dispatchers.IO) {
-                                            ExploreSnapshotDiskCache.write(context, key, bmp)
+                                            ExploreSnapshotDiskCache.write(context, bakedKey, bmp)
                                         }
                                     }
                                     // Gagal render juga mengembalikan giliran,
@@ -601,41 +610,62 @@ fun StaticMapPreview(
     // digambar, dan kartu digambar ulang tiap frame selama scroll.
     val renderedImage = remember(rendered) { rendered?.asImageBitmap() }
 
+    // Proyeksi titik ke piksel view memakai kamera yang sama dengan yang
+    // diminta snapshotCameraFor — jadi garis menempel di tile, dan bitmap yang
+    // dimuat dari cache pun tetap punya koordinat garis tanpa perlu disimpan.
+    val projectedPx = remember(points, canvasW, canvasH, maxZoom) {
+        if (points.size >= 2 && canvasW >= 8f && canvasH >= 8f) {
+            projectPointsForCamera(points, canvasW, canvasH, maxZoom)
+        } else null
+    }
+    val tracePath = remember(points, projectedPx, canvasW, canvasH) {
+        when {
+            canvasW < 8f || canvasH < 8f -> null
+            projectedPx != null -> flatPointsPath(projectedPx)
+            else -> trackPath(points, canvasW, canvasH)
+        }
+    }
+    // Animasi gaya Strava: garis menggambar dirinya sekali dari awal ke akhir.
+    val traceProgress = remember { Animatable(0f) }
+    LaunchedEffect(points) {
+        traceProgress.snapTo(0f)
+        traceProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+        )
+    }
+
     Canvas(
         modifier = modifier
             .onSizeChanged {
                 canvasW = it.width.toFloat()
                 canvasH = it.height.toFloat()
             }
-            // Path polyline dibangun di drawWithCache, bukan di draw: hasilnya
-            // dipakai ulang sampai ukuran kartu berubah. Scroll dulu
-            // membangun ulang path O(n) untuk setiap kartu yang terlihat pada
-            // setiap frame.
-            .drawWithCache {
-                val path = trackPath(points, size.width, size.height)
+            .drawBehind {
+                // Fallback (also the loading state): tinted canvas +
+                // polyline — the previous card look, so the list is never
+                // blank while the map renders or when there is no signal.
+                drawRect(fallbackBg)
                 val dstSize = IntSize(size.width.toInt(), size.height.toInt())
-                val image = renderedImage
-                onDrawBehind {
-                    // Fallback (also the loading state): tinted canvas +
-                    // polyline — the previous card look, so the list is never
-                    // blank while the map renders or when there is no signal.
-                    drawRect(fallbackBg)
-                    if (!path.isEmpty) {
-                        drawPath(path, traceColor, style = Stroke(width = strokeViewPx))
-                    }
-                    // Map ready → draw the composed snapshot over the fallback.
-                    // FilterQuality.None: bitmap-nya sudah dibuat seukuran
-                    // canvas, jadi resample hanya membuang waktu per frame.
-                    image?.let { bmp ->
-                        drawImage(
-                            image = bmp,
-                            srcOffset = IntOffset.Zero,
-                            srcSize = IntSize(bmp.width, bmp.height),
-                            dstOffset = IntOffset.Zero,
-                            dstSize = dstSize,
-                            filterQuality = FilterQuality.None
-                        )
-                    }
+                renderedImage?.let { bmp ->
+                    // Map ready → draw the base map. FilterQuality.None:
+                    // bitmap-nya sudah dibuat seukuran canvas, jadi resample
+                    // hanya membuang waktu per frame.
+                    drawImage(
+                        image = bmp,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(bmp.width, bmp.height),
+                        dstOffset = IntOffset.Zero,
+                        dstSize = dstSize,
+                        filterQuality = FilterQuality.None
+                    )
+                }
+                // Snapshot peta dasar dan state loading memakai garis animasi
+                // Compose; fallback raster sudah membawa garisnya sendiri.
+                val showTrace = renderedImage == null || !bitmapHasTrace
+                val path = tracePath
+                if (showTrace && path != null && !path.isEmpty) {
+                    drawRouteTrace(path = path, progress = traceProgress.value)
                 }
             }
     ) { }
@@ -706,6 +736,39 @@ internal fun snapshotCameraFor(
             )
         )
         .build()
+}
+
+/** Path view-piksel dari array datar x,y (lihat [projectPointsForCamera]). */
+private fun flatPointsPath(flat: FloatArray): Path {
+    val path = Path()
+    var i = 0
+    while (i + 1 < flat.size) {
+        if (i == 0) path.moveTo(flat[i], flat[i + 1]) else path.lineTo(flat[i], flat[i + 1])
+        i += 2
+    }
+    return path
+}
+
+/** Proyeksi [points] ke piksel view untuk kamera yang sama dengan yang
+ *  diminta [snapshotCameraFor]: Web-Mercator, ubin dunia 512px, tanpa rotasi. */
+internal fun projectPointsForCamera(
+    points: List<TrackPoint>,
+    viewW: Float,
+    viewH: Float,
+    maxZoom: Int
+): FloatArray {
+    val camera = snapshotCameraFor(points, viewW, viewH, maxZoom)
+    val world = SNAPSHOT_WORLD_PX * 2.0.pow(camera.zoom)
+    val centerX = (camera.target.longitude + 180.0) / 360.0 * world
+    val centerY = mercY(camera.target.latitude) * world
+    val out = FloatArray(points.size * 2)
+    points.forEachIndexed { i, p ->
+        val wx = (p.lon + 180.0) / 360.0 * world
+        val wy = mercY(p.lat) * world
+        out[i * 2] = (viewW / 2.0 + (wx - centerX)).toFloat()
+        out[i * 2 + 1] = (viewH / 2.0 + (wy - centerY)).toFloat()
+    }
+    return out
 }
 
 /** World pixels per zoom-0 tile in the GL/Mercator model used for the fit. */

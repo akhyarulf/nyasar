@@ -422,7 +422,7 @@ fun PublicRouteDetailScreen(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(12.dp)
-                                    .size(48.dp)
+                                    .size(44.dp)
                             ) {
                                 IconButton(onClick = { mapExpanded = true }) {
                                     Icon(
@@ -478,26 +478,15 @@ fun PublicRouteDetailScreen(
                             val sport = SportType.fromString(route.sportType)
                                 .takeIf { it != SportType.UNSPECIFIED }
                             if (diffChip != null || trailChip != null || sport != null) {
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    diffChip?.let {
-                                        DifficultyChip(label = stringResource(it.labelRes), wire = it.wire)
-                                    }
-                                    trailChip?.let {
-                                        TrailTypeChip(label = stringResource(it.labelRes))
-                                    }
-                                    sport?.let {
-                                        Icon(
-                                            imageVector = it.icon,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
+                                // Baris chip yang sama dengan Preview rute dan
+                                // Detail aktivitas.
+                                com.nyasar.app.ui.components.RouteChipsRow(
+                                    difficultyLabel = diffChip?.let { stringResource(it.labelRes) },
+                                    difficultyWire = diffChip?.wire,
+                                    trailLabel = trailChip?.let { stringResource(it.labelRes) },
+                                    sportType = sport,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
                             }
                             route.description?.takeIf { it.isNotBlank() }?.let { desc ->
                                 Spacer(Modifier.height(6.dp))
@@ -976,7 +965,7 @@ fun PublicRouteDetailScreen(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 3.dp,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     IconButton(onClick = { mapExpanded = false }) {
                         Icon(
@@ -1013,7 +1002,7 @@ fun PublicRouteDetailScreen(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 3.dp,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     IconButton(onClick = { showLayerSheet = true }) {
                         Icon(

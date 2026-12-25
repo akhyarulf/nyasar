@@ -251,7 +251,7 @@ fun RoutePreviewScreen(
     // Surface over the map block — replaces the old floating round pill, and
     // the map hero now sits DIRECTLY under it like every other detail screen.
     Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(color = com.nyasar.app.ui.theme.LocalFeedCanvas.current) {
             Box {
                 Row(
                     Modifier
@@ -441,16 +441,6 @@ fun RoutePreviewScreen(
             // publish-edit / offline-download moved into the top bar's
             // overflow menu. The hero map keeps ONLY the compass and the
             // full-screen launcher, so the track is never covered by chrome.
-            CompassButton(
-                bearingDeg = mapBearing,
-                onClick = { activeMap?.let { it.animateCamera(CameraUpdateFactory.bearingTo(0.0)) } },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(end = 16.dp, top = 64.dp)
-                    .size(48.dp)
-            )
-
             // --- Right-side controls. Route Detail's collapsed map is kept
             // --- MINIMAL by design: ONLY the full-screen launcher. The
             // --- layers / add-waypoint / location trio lives in full-screen
@@ -490,7 +480,7 @@ fun RoutePreviewScreen(
                 onClick = { replayNonce++ },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 12.dp, bottom = 16.dp)
+                    .padding(12.dp)
             )
         }
 
@@ -567,14 +557,14 @@ fun RoutePreviewScreen(
             val trailTypeFilter = publishedMeta?.trailType
                 ?.let { BrowseRepository.TrailTypeFilter.fromWire(it) }
             if (difficultyFilter != null || trailTypeFilter != null) {
-                Row(
-                    Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    difficultyFilter?.let { DifficultyChip(stringResource(it.labelRes), it.wire) }
-                    trailTypeFilter?.let { TrailTypeChip(stringResource(it.labelRes)) }
-                }
+                // Baris chip yang sama dengan Detail aktivitas dan Detail rute
+                // publik.
+                com.nyasar.app.ui.components.RouteChipsRow(
+                    difficultyLabel = difficultyFilter?.let { stringResource(it.labelRes) },
+                    difficultyWire = difficultyFilter?.wire,
+                    trailLabel = trailTypeFilter?.let { stringResource(it.labelRes) },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
             Spacer(Modifier.height(12.dp))
 
@@ -838,7 +828,7 @@ fun RoutePreviewScreen(
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(end = 16.dp, top = 76.dp)
-                    .size(48.dp)
+                    .size(44.dp)
             )
 
             // --- Same right-side control set as the collapsed map, minus the
@@ -847,7 +837,7 @@ fun RoutePreviewScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp)
+                    .padding(end = 16.dp)
                     .offset(y = -(elevationCardHeightDp + 12.dp)),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -873,7 +863,7 @@ fun RoutePreviewScreen(
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
                     .offset(y = -(elevationCardHeightDp + 12.dp))
-                    .padding(start = 12.dp)
+                    .padding(start = 16.dp)
             )
 
             // --- Elevation card: floating at the bottom of the full map —
@@ -1206,8 +1196,8 @@ private fun RoundIconButton(
             tonalElevation = NyasarElevation.mapControlTonal,
             shadowElevation = NyasarElevation.mapControlShadow,
             modifier = Modifier
-                .size(48.dp)
-                .pressScale(interaction)
+                                    .size(44.dp)
+                    .pressScale(interaction)
         ) {
             IconButton(
                 onClick = onClick,

@@ -397,7 +397,7 @@ fun ActivityDetailScreen(
                                         .align(Alignment.TopStart)
                                         .statusBarsPadding()
                                         .padding(start = 12.dp, top = 8.dp)
-                                        .size(48.dp)
+                                        .size(44.dp)
                                 ) {
                                     IconButton(onClick = { activityMapExpanded = false }) {
                                         Icon(
@@ -431,7 +431,7 @@ fun ActivityDetailScreen(
                                         shape = androidx.compose.foundation.shape.CircleShape,
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         tonalElevation = 3.dp,
-                                        modifier = Modifier.size(48.dp)
+                                        modifier = Modifier.size(44.dp)
                                     ) {
                                         IconButton(onClick = { showLayerSheet = true }) {
                                             Icon(
@@ -695,6 +695,11 @@ private fun ActivityDetailContent(
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
+            )
+            // Chip jenis olahraga — baris chip yang sama dengan detail rute.
+            com.nyasar.app.ui.components.RouteChipsRow(
+                sportType = com.nyasar.app.recording.SportType.fromString(activity.sportType),
+                modifier = Modifier.padding(top = 8.dp)
             )
             Spacer(Modifier.height(6.dp))
             Text(

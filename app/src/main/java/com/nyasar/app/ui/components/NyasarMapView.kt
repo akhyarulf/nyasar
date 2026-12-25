@@ -2256,11 +2256,15 @@ private suspend fun growLine(
             if (frameCallback != null && partial.isNotEmpty()) {
                 val lastP = partial.last()
                 val prevP = if (partial.size >= 2) partial[partial.size - 2] else lastP
-                val bDLat = Math.toRadians(lastP.latitude - prevP.latitude)
-                val bDLon = Math.toRadians(lastP.longitude - prevP.longitude) *
-                    Math.cos(Math.toRadians((lastP.latitude + prevP.latitude) / 2.0))
+                val lastLat = lastP.latitude()
+                val lastLon = lastP.longitude()
+                val prevLat = prevP.latitude()
+                val prevLon = prevP.longitude()
+                val bDLat = Math.toRadians(lastLat - prevLat)
+                val bDLon = Math.toRadians(lastLon - prevLon) *
+                    Math.cos(Math.toRadians((lastLat + prevLat) / 2.0))
                 val bearingDeg = (Math.toDegrees(Math.atan2(bDLon, bDLat)) + 360.0) % 360.0
-                runCatching { frameCallback(progress, lastP.latitude, lastP.longitude, bearingDeg) }
+                runCatching { frameCallback(progress, lastLat, lastLon, bearingDeg) }
             }
         }
         if (t >= 1f) break

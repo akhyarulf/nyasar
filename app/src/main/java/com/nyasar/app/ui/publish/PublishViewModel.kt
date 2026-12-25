@@ -574,7 +574,6 @@ class PublishViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         val outcome = repository.publishRoute(
-            getApplication(),
             PublishRepository.RoutePublishInput(
                 route = route,
                 trackPoints = trackPoints.map { it.lat to it.lon },
@@ -583,7 +582,8 @@ class PublishViewModel(app: Application) : AndroidViewModel(app) {
                 trailType = trailType.toApi(),
                 description = description,
                 isPublic = isPublic
-            )
+            ),
+            getApplication()
         )
         return when (outcome) {
             is PublishRepository.PublishOutcome.Success -> {

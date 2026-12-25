@@ -470,9 +470,30 @@
     <string name="sport_hike">Hike</string>
     <string name="sport_wheelchair">Wheelchair</string>
     <string name="sport_ride">Ride</string>
+    <string name="sport_mountain_bike_ride">Mountain Bike Ride</string>
+    <string name="sport_gravel_ride">Gravel Ride</string>
+    <string name="sport_e_bike_ride">E-Bike Ride</string>
+    <string name="sport_swim">Swim</string>
+    <string name="sport_row">Row</string>
+    <string name="sport_kayak">Kayak</string>
+    <string name="sport_sail">Sail</string>
+    <string name="sport_surf">Surf</string>
+    <string name="sport_ski">Ski</string>
+    <string name="sport_snowboard">Snowboard</string>
+    <string name="sport_snowshoe">Snowshoe</string>
+    <string name="sport_ice_skate">Ice Skate</string>
+    <string name="sport_weight_training">Weight Training</string>
+    <string name="sport_yoga">Yoga</string>
+    <string name="sport_hiit">HIIT</string>
+    <string name="sport_tennis">Tennis</string>
+    <string name="sport_soccer">Soccer</string>
+    <string name="sport_golf">Golf</string>
+    <string name="sport_martial_arts">Martial Arts</string>
     <string name="sport_unspecified">Unspecified</string>
     <string name="sport_category_foot">Foot Sports</string>
     <string name="sport_category_cycle">Cycle Sports</string>
+    <string name="sport_category_water">Water Sports</string>
+    <string name="sport_category_winter">Winter Sports</string>
     <string name="sport_category_other">Other</string>
 
     <!-- Waypoint categories -->

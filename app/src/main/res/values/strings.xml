@@ -472,9 +472,30 @@
     <string name="sport_hike">Hiking</string>
     <string name="sport_wheelchair">Kursi Roda</string>
     <string name="sport_ride">Sepeda</string>
+    <string name="sport_mountain_bike_ride">Sepeda Gunung</string>
+    <string name="sport_gravel_ride">Sepeda Gravel</string>
+    <string name="sport_e_bike_ride">Sepeda Listrik</string>
+    <string name="sport_swim">Renang</string>
+    <string name="sport_row">Dayung</string>
+    <string name="sport_kayak">Kayak</string>
+    <string name="sport_sail">Layar</string>
+    <string name="sport_surf">Selancar</string>
+    <string name="sport_ski">Ski</string>
+    <string name="sport_snowboard">Snowboard</string>
+    <string name="sport_snowshoe">Sepatu Salju</string>
+    <string name="sport_ice_skate">Seluncur Es</string>
+    <string name="sport_weight_training">Latihan Beban</string>
+    <string name="sport_yoga">Yoga</string>
+    <string name="sport_hiit">HIIT</string>
+    <string name="sport_tennis">Tenis</string>
+    <string name="sport_soccer">Sepak Bola</string>
+    <string name="sport_golf">Golf</string>
+    <string name="sport_martial_arts">Bela Diri</string>
     <string name="sport_unspecified">Tidak ditentukan</string>
     <string name="sport_category_foot">Olahraga Kaki</string>
     <string name="sport_category_cycle">Olahraga Sepeda</string>
+    <string name="sport_category_water">Olahraga Air</string>
+    <string name="sport_category_winter">Olahraga Salju</string>
     <string name="sport_category_other">Lainnya</string>
 
     <!-- Waypoint categories -->

@@ -1,6 +1,9 @@
 package com.nyasar.app.ui.preview
 
 import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
+import com.nyasar.app.ui.theme.NyasarRadius
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -162,7 +165,7 @@ fun OfflineDownloadScreen(
                 }
             }
 
-            Surface(tonalElevation = 2.dp) {
+            Surface(color = LocalFeedCard.current) {
                 Column(Modifier.padding(16.dp).fillMaxWidth()) {
                     // Which basemap will actually be downloaded — previously
                     // this screen never said, and the download silently used
@@ -252,6 +255,7 @@ fun OfflineDownloadScreen(
                             }
                             Button(
                                 onClick = { viewModel.startDownload(routeId ?: "area") },
+                                shape = RoundedCornerShape(NyasarRadius.pill),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 enabled = state.bounds != null && state.blockedReason == null
                             ) {
@@ -287,6 +291,7 @@ fun OfflineDownloadScreen(
                             if (state.activeRegion != null) {
                                 OutlinedButton(
                                     onClick = viewModel::cancelDownload,
+                                    shape = RoundedCornerShape(NyasarRadius.pill),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(stringResource(R.string.cancel_download))
@@ -320,7 +325,10 @@ fun OfflineDownloadScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = onOpenOfflineMaps) { Text(stringResource(R.string.open_map)) }
+                                Button(
+                                    onClick = onOpenOfflineMaps,
+                                    shape = RoundedCornerShape(NyasarRadius.pill)
+                                ) { Text(stringResource(R.string.open_map)) }
                                 TextButton(onClick = onBack) { Text(stringResource(R.string.done)) }
                             }
                         }
@@ -330,7 +338,10 @@ fun OfflineDownloadScreen(
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(Modifier.height(8.dp))
-                            Button(onClick = { viewModel.startDownload(routeId ?: "area") }) {
+                            Button(
+                                onClick = { viewModel.startDownload(routeId ?: "area") },
+                                shape = RoundedCornerShape(NyasarRadius.pill)
+                            ) {
                                 Text(stringResource(R.string.retry))
                             }
                         }

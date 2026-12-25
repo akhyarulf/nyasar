@@ -2,6 +2,8 @@ package com.nyasar.app.ui.profile
 
 import androidx.compose.material3.TopAppBarDefaults
 import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
+import com.nyasar.app.ui.theme.NyasarRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -257,6 +259,7 @@ private fun AccountContent(
                     username.trim().length >= 3 &&
                     username != session.username &&
                     usernameForm.available == true,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.pill),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (usernameForm.busy) {
@@ -299,7 +302,7 @@ private fun AccountCard(content: @Composable () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .background(LocalFeedCard.current)
             .padding(16.dp)
     ) { content() }
 }
@@ -341,7 +344,10 @@ private fun SignInInvite(onOpenSignIn: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onOpenSignIn) {
+        Button(
+            onClick = onOpenSignIn,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.pill)
+        ) {
             Text(stringResource(R.string.account_sign_in_cta))
         }
     }

@@ -172,6 +172,7 @@ fun WaypointFormSheet(
                 if (onDelete != null) {
                     OutlinedButton(
                         onClick = onDelete,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -187,7 +188,8 @@ fun WaypointFormSheet(
                             onSave(name.trim(), category, note.trim(), linkedRouteId, linkedActivityId)
                         }
                     },
-                    enabled = !saving
+                    enabled = !saving,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill)
                 ) {
                     Text(stringResource(R.string.save))
                 }
@@ -202,7 +204,7 @@ fun WaypointFormSheet(
 internal fun AttachmentOption(selected: Boolean, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.card),
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(
@@ -323,13 +325,17 @@ fun WaypointDetailSheet(
 
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onEdit) {
+                OutlinedButton(
+                    onClick = onEdit,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill)
+                ) {
                     Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.edit))
                 }
                 OutlinedButton(
                     onClick = onDelete,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
                     Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,7 +32,10 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 private const val SOURCE_TRACK = "nyasar-track-source"
 private const val LAYER_TRACK = "nyasar-track-layer"
@@ -99,6 +103,14 @@ private const val LAYER_MY_ROUTES_ACTIVE = "nyasar-my-routes-active-layer"
 private const val SOURCE_EXPLORE = "nyasar-explore-source"
 private const val LAYER_EXPLORE = "nyasar-explore-layer"
 private const val LAYER_EXPLORE_ACTIVE = "nyasar-explore-active-layer"
+// Garis rute gaya Strava: oranye tipis tanpa casing, plus titik "motor" di
+// ujung garis saat animasi tumbuh (lihat animateTrackGrowth).
+private const val SOURCE_TRACK_HEAD = "nyasar-track-head-source"
+private const val LAYER_TRACK_HEAD_OUTER = "nyasar-track-head-outer-layer"
+private const val LAYER_TRACK_HEAD_INNER = "nyasar-track-head-inner-layer"
+private const val FINISH_FLAG_IMAGE = "nyasar-finish-flag"
+private const val TRACK_ORANGE = "#FF6B2C"
+private const val TRACK_LINE_WIDTH = 4f
 
 /**
  * The map is the center of the app (spec section 21/6) — this composable
@@ -397,6 +409,11 @@ fun NyasarMapView(
     // nothing to re-apply).
     var styleGeneration by remember { mutableStateOf(0) }
 
+    // Garis rute di peta interaktif digambar tumbuh seperti Strava setiap kali
+    // rute baru dipasang. Revision dibump di dalam callback style setelah
+    // source track benar-benar ditulis, lalu effect animasi di bawah jalan.
+    var trackAnimRevision by remember { mutableStateOf(0) }
+
     // Waymarked Trails overlay toggle — see the parameter doc on
     // [activeOverlays] for why this is a separate effect from the big
     // style-setup one below. getStyle() (not setStyle()) so this never
@@ -532,9 +549,9 @@ fun NyasarMapView(
                         )
                     )
                     .withProperties(
-                        // Same blue as the planned-track layer (LAYER_TRACK):
-                        // "the route I'm following" reads as blue app-wide.
-                        PropertyFactory.lineColor("#42A5F5"),
+                        // Same orange as the planned-track layer (LAYER_TRACK):
+                        // rute aktif selalu oranye ala Strava.
+                        PropertyFactory.lineColor(TRACK_ORANGE),
                         PropertyFactory.lineWidth(4.5f),
                         PropertyFactory.lineCap("round"),
                         PropertyFactory.lineJoin("round")
@@ -592,8 +609,8 @@ fun NyasarMapView(
                         )
                     )
                     .withProperties(
-                        PropertyFactory.lineColor("#42A5F5"),
-                        PropertyFactory.lineWidth(5.5f),
+                        PropertyFactory.lineColor(TRACK_ORANGE),
+                        PropertyFactory.lineWidth(4.5f),
                         PropertyFactory.lineCap("round"),
                         PropertyFactory.lineJoin("round")
                     )
@@ -707,7 +724,10 @@ fun NyasarMapView(
                     if (waypointsVisible) waypoints else emptyList(),
                     if (waypointsVisible) userWaypoints else emptyList(),
                     focusBounds, refitCamera = needsCameraFit,
-                    showTrackEndpoints = showTrackEndpoints
+                    showTrackEndpoints = showTrackEndpoints,
+                    onTrackApplied = {
+                        if (needsCameraFit && track.size >= 2) trackAnimRevision++
+                    }
                 )
                 if (needsCameraFit) lastFittedTrackSignature = trackSignature
                 onMapReady(map)
@@ -768,17 +788,21 @@ fun NyasarMapView(
                 // shown in the same map-trace green (#2E8B57, NyasarTrackGreen)
                 // as the static card previews, so a route looks identical
                 // wherever it is drawn.
-                val trackColor = trackColorOverride
-                    ?: if (track.isNotEmpty() && actualTrack.isEmpty()) "#2E8B57" else "#42A5F5"
+                val trackColor = trackColorOverride ?: TRACK_ORANGE
                 val trackSource = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK)
                 if (trackSource != null) {
                     trackSource.setGeoJson(lineString)
+                    // Layer lama ikut warna/tebal baru (gaya Strava).
+                    style.getLayerAs<LineLayer>(LAYER_TRACK)?.setProperties(
+                        PropertyFactory.lineColor(trackColor),
+                        PropertyFactory.lineWidth(TRACK_LINE_WIDTH)
+                    )
                 } else {
                     style.addSource(GeoJsonSource(SOURCE_TRACK, lineString))
                     style.addLayer(
                         LineLayer(LAYER_TRACK, SOURCE_TRACK).withProperties(
                             PropertyFactory.lineColor(trackColor),
-                            PropertyFactory.lineWidth(4f),
+                            PropertyFactory.lineWidth(TRACK_LINE_WIDTH),
                             PropertyFactory.lineCap("round"),
                             PropertyFactory.lineJoin("round")
                         )
@@ -821,7 +845,7 @@ fun NyasarMapView(
                     style.addSource(GeoJsonSource(SOURCE_DRAWN_POINTS, drawnLine))
                     style.addLayer(
                         LineLayer(LAYER_DRAWN_POINTS, SOURCE_DRAWN_POINTS).withProperties(
-                            PropertyFactory.lineColor("#42A5F5"),
+                            PropertyFactory.lineColor(TRACK_ORANGE),
                             PropertyFactory.lineWidth(4f),
                             PropertyFactory.lineCap("round"),
                             PropertyFactory.lineJoin("round")
@@ -1062,10 +1086,12 @@ fun NyasarMapView(
                 // force it to final and the assignment below wouldn't
                 // compile; null keeps "no camera work this run" explicit.
                 var applyCamera: Runnable? = null
+                var trackChangedForAnim = false
                 val trackSignature = if (track.isEmpty()) "0" else
                     "${track.size}:${track.first().lat},${track.first().lon}:${track.last().lat},${track.last().lon}"
                 if (lastFittedTrackSignature != trackSignature) {
                     lastFittedTrackSignature = trackSignature
+                    trackChangedForAnim = true
                     applyCamera = Runnable {
                         if (track.isNotEmpty()) {
                             val bounds = boundsOf(track)
@@ -1093,6 +1119,8 @@ fun NyasarMapView(
                     }
                 }
                 applyCamera?.let { mapView.post(it) }
+                // Rute baru: garis tumbuh seperti Strava.
+                if (trackChangedForAnim && track.size >= 2) trackAnimRevision++
 
                 // Native gesture detection (spec: "1 jari drag = PAN", "saat
                 // user menggeser/zoom manual -> Follow GPS harus OFF"). This
@@ -1156,6 +1184,21 @@ fun NyasarMapView(
     // crashes. The list mapping + LineString construction now happens on
     // Dispatchers.Default; only the final setGeoJson call (which MapLibre
     // requires on the map/main thread) still runs via getMapAsync.
+    // Animasi garis rute tumbuh (gaya Strava): setiap rute baru dipasang,
+    // garis digambar bertahap dari mulai ke finis dalam ~1,5 detik dengan
+    // titik putih-oranye di ujungnya, lalu penanda mulai/finis muncul.
+    val motionEnabledForTrack = com.nyasar.app.ui.theme.LocalNyasarMotionEnabled.current
+    LaunchedEffect(trackAnimRevision) {
+        if (trackAnimRevision == 0 || track.size < 2) return@LaunchedEffect
+        val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
+            mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
+        }
+        val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
+            map.getStyle { s -> if (cont.isActive) cont.resume(s) }
+        } ?: return@LaunchedEffect
+        runCatching { animateTrackGrowth(style, track, motionEnabledForTrack) }
+    }
+
     LaunchedEffect(actualTrack) {
         val lineString = withContext(Dispatchers.Default) {
             LineString.fromLngLats(actualTrack.map { Point.fromLngLat(it.lon, it.lat) })
@@ -1563,25 +1606,33 @@ private fun refreshSharedContent(
     refitCamera: Boolean,
     /** Mirrors the public flag — keeps start/finish dots in sync on the shared
      *  fast path too (the content refresh can rewrite the track source). */
-    showTrackEndpoints: Boolean = false
+    showTrackEndpoints: Boolean = false,
+    /** Dipanggil setelah source/penanda track ditulis — dipakai host untuk
+     *  memicu animasi garis tumbuh. */
+    onTrackApplied: () -> Unit = {}
 ) {
     map.getStyle { style ->
         val trackSource = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK)
         val lineString = LineString.fromLngLats(track.map { Point.fromLngLat(it.lon, it.lat) })
         if (trackSource != null) {
             trackSource.setGeoJson(lineString)
+            style.getLayerAs<LineLayer>(LAYER_TRACK)?.setProperties(
+                PropertyFactory.lineColor(TRACK_ORANGE),
+                PropertyFactory.lineWidth(TRACK_LINE_WIDTH)
+            )
         } else {
             style.addSource(GeoJsonSource(SOURCE_TRACK, lineString))
             style.addLayer(
                 LineLayer(LAYER_TRACK, SOURCE_TRACK).withProperties(
-                    PropertyFactory.lineColor("#42A5F5"),
-                    PropertyFactory.lineWidth(4f),
+                    PropertyFactory.lineColor(TRACK_ORANGE),
+                    PropertyFactory.lineWidth(TRACK_LINE_WIDTH),
                     PropertyFactory.lineCap("round"),
                     PropertyFactory.lineJoin("round")
                 )
             )
         }
         applyTrackEndpoints(style, track, showTrackEndpoints)
+        onTrackApplied()
 
         val features = waypoints.map { wp ->
             Feature.fromGeometry(Point.fromLngLat(wp.lon, wp.lat)).apply {
@@ -1784,8 +1835,55 @@ private fun applyTrackEndpoints(
     // A single-point track IS its own start and end — drawing both dots on top
     // of each other just wastes a source.
     val end = if (visible && track.size > 1) track.last() else null
+    ensureFinishFlagImage(style)
+    // Titik mulai hijau (sama dengan kartu rute) dan finis bendera kotak-kotak.
     applyEndpoint(style, SOURCE_TRACK_START, LAYER_TRACK_START, start, "#2E8B57")
-    applyEndpoint(style, SOURCE_TRACK_END, LAYER_TRACK_END, end, "#E53935")
+    applyFinishEndpoint(style, end)
+}
+
+private fun ensureFinishFlagImage(style: org.maplibre.android.maps.Style) {
+    if (style.getImage(FINISH_FLAG_IMAGE) == null) {
+        style.addImage(FINISH_FLAG_IMAGE, finishFlagBitmap())
+    }
+}
+
+/** Bendera finis Strava: lingkaran kotak-kotak hitam-putih dengan tepi gelap. */
+private fun finishFlagBitmap(): android.graphics.Bitmap {
+    val size = 72
+    val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val cx = size / 2f
+    val cy = size / 2f
+    val r = size / 2f - 2f
+    val white = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    val dark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#141413")
+    }
+    canvas.drawCircle(cx, cy, r, white)
+    canvas.save()
+    canvas.clipPath(android.graphics.Path().apply {
+        addCircle(cx, cy, r, android.graphics.Path.Direction.CW)
+    })
+    val cell = (r * 2f) / 3f
+    val left = cx - r
+    val top = cy - r
+    for (row in 0 until 3) {
+        for (col in 0 until 3) {
+            if ((row + col) % 2 == 0) {
+                canvas.drawRect(left + col * cell, top + row * cell, left + (col + 1) * cell, top + (row + 1) * cell, dark)
+            }
+        }
+    }
+    canvas.restore()
+    val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#141413")
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = r * 0.26f
+    }
+    canvas.drawCircle(cx, cy, r - r * 0.13f, ring)
+    return bitmap
 }
 
 private fun applyEndpoint(
@@ -1810,12 +1908,154 @@ private fun applyEndpoint(
     style.addSource(GeoJsonSource(sourceId, collection))
     style.addLayer(
         CircleLayer(layerId, sourceId).withProperties(
-            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleRadius(7f),
             PropertyFactory.circleColor(color),
-            PropertyFactory.circleStrokeWidth(2.5f),
+            PropertyFactory.circleStrokeWidth(3f),
             PropertyFactory.circleStrokeColor("#FFFFFF")
         )
     )
+}
+
+private fun applyFinishEndpoint(style: org.maplibre.android.maps.Style, point: TrackPoint?) {
+    val collection = if (point == null) {
+        FeatureCollection.fromFeatures(emptyArray())
+    } else {
+        FeatureCollection.fromFeatures(
+            arrayOf(Feature.fromGeometry(Point.fromLngLat(point.lon, point.lat)))
+        )
+    }
+    val source = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK_END)
+    if (source != null) {
+        source.setGeoJson(collection)
+        return
+    }
+    style.addSource(GeoJsonSource(SOURCE_TRACK_END, collection))
+    if (style.getLayer(LAYER_TRACK_END) != null) return
+    val layer = SymbolLayer(LAYER_TRACK_END, SOURCE_TRACK_END).withProperties(
+        PropertyFactory.iconImage(FINISH_FLAG_IMAGE),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+        PropertyFactory.iconSize(0.8f)
+    )
+    when {
+        style.getLayer(LAYER_TRACK) != null -> style.addLayerAbove(layer, LAYER_TRACK)
+        style.getLayer(LAYER_TRACK_START) != null -> style.addLayerAbove(layer, LAYER_TRACK_START)
+        else -> style.addLayer(layer)
+    }
+}
+
+/** Pangkas titik agar animasi tetap ringan (bentuk garis tetap terjaga). */
+private fun decimateForAnimation(points: List<TrackPoint>, maxPoints: Int = 220): List<TrackPoint> {
+    if (points.size <= maxPoints) return points
+    val step = (points.size - 1).toDouble() / (maxPoints - 1)
+    return (0 until maxPoints).map { i ->
+        points[(i * step).roundToInt().coerceIn(0, points.lastIndex)]
+    }
+}
+
+private fun ensureTrackHeadLayers(style: org.maplibre.android.maps.Style) {
+    if (style.getSourceAs<GeoJsonSource>(SOURCE_TRACK_HEAD) != null) return
+    style.addSource(GeoJsonSource(SOURCE_TRACK_HEAD, FeatureCollection.fromFeatures(emptyArray())))
+    val outer = CircleLayer(LAYER_TRACK_HEAD_OUTER, SOURCE_TRACK_HEAD).withProperties(
+        PropertyFactory.circleRadius(7f),
+        PropertyFactory.circleColor("#FFFFFF")
+    )
+    val inner = CircleLayer(LAYER_TRACK_HEAD_INNER, SOURCE_TRACK_HEAD).withProperties(
+        PropertyFactory.circleRadius(4.2f),
+        PropertyFactory.circleColor(TRACK_ORANGE)
+    )
+    if (style.getLayer(LAYER_TRACK) != null) style.addLayerAbove(outer, LAYER_TRACK)
+    else style.addLayer(outer)
+    style.addLayerAbove(inner, LAYER_TRACK_HEAD_OUTER)
+}
+
+/**
+ * Garis rute tumbuh dari titik mulai ke finis dalam ~1,5 detik, dengan titik
+ * putih-oranye di ujungnya. Setelah penuh, garis utuh digambar dan penanda
+ * mulai/finis muncul — sama dengan animasi kartu rute.
+ */
+private suspend fun animateTrackGrowth(
+    style: org.maplibre.android.maps.Style,
+    track: List<TrackPoint>,
+    motionEnabled: Boolean
+) {
+    val source = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK) ?: return
+    val points = decimateForAnimation(track)
+    if (points.size < 2) return
+    val fullLine = LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) })
+    if (!motionEnabled) {
+        source.setGeoJson(fullLine)
+        return
+    }
+    val startLayer = style.getLayer(LAYER_TRACK_START)
+    val endLayer = style.getLayer(LAYER_TRACK_END)
+    ensureTrackHeadLayers(style)
+    val headSource = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK_HEAD)
+    runCatching {
+        startLayer?.setProperties(PropertyFactory.visibility("none"))
+        endLayer?.setProperties(PropertyFactory.visibility("none"))
+    }
+
+    // Panjang kumulatif (meter, equirectangular cukup untuk animasi).
+    val cum = DoubleArray(points.size)
+    for (i in 1 until points.size) {
+        val a = points[i - 1]
+        val b = points[i]
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+        cum[i] = cum[i - 1] + kotlin.math.sqrt(dLat * dLat + dLon * dLon)
+    }
+    val total = cum.last()
+    if (total <= 0.0) {
+        source.setGeoJson(fullLine)
+        runCatching {
+            startLayer?.setProperties(PropertyFactory.visibility("visible"))
+            endLayer?.setProperties(PropertyFactory.visibility("visible"))
+        }
+        return
+    }
+
+    val durationMs = 1500L
+    val easing = androidx.compose.animation.core.FastOutSlowInEasing
+    var lastUpdateNs = 0L
+    try {
+        val startNs = withFrameNanos { it }
+        while (true) {
+            val nowNs = withFrameNanos { it }
+            val t = ((nowNs - startNs) / 1_000_000L).coerceAtMost(durationMs).toFloat() / durationMs
+            val progress = easing.transform(t.coerceIn(0f, 1f))
+            // ~30 pembaruan per detik cukup halus dan jauh lebih ringan.
+            if (nowNs - lastUpdateNs >= 30_000_000L || t >= 1f) {
+                lastUpdateNs = nowNs
+                val target = total * progress
+                val partial = ArrayList<Point>(points.size)
+                for (i in points.indices) {
+                    if (cum[i] <= target) {
+                        partial.add(Point.fromLngLat(points[i].lon, points[i].lat))
+                    } else {
+                        val seg = (cum[i] - cum[i - 1]).coerceAtLeast(1e-12)
+                        val f = ((target - cum[i - 1]) / seg).coerceIn(0.0, 1.0)
+                        val lat = points[i - 1].lat + (points[i].lat - points[i - 1].lat) * f
+                        val lon = points[i - 1].lon + (points[i].lon - points[i - 1].lon) * f
+                        partial.add(Point.fromLngLat(lon, lat))
+                        break
+                    }
+                }
+                runCatching {
+                    if (partial.size >= 2) source.setGeoJson(LineString.fromLngLats(partial))
+                    if (partial.isNotEmpty()) headSource?.setGeoJson(Feature.fromGeometry(partial.last()))
+                }
+            }
+            if (t >= 1f) break
+        }
+    } finally {
+        runCatching {
+            source.setGeoJson(fullLine)
+            headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+            startLayer?.setProperties(PropertyFactory.visibility("visible"))
+            endLayer?.setProperties(PropertyFactory.visibility("visible"))
+        }
+    }
 }
 
 private fun boundsOf(points: List<TrackPoint>): org.maplibre.android.geometry.LatLngBounds {

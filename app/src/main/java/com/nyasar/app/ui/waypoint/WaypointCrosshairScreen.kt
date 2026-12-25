@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nyasar.app.data.db.WaypointCategory
+import com.nyasar.app.ui.theme.LocalFeedCard
+import com.nyasar.app.ui.theme.NyasarRadius
 import org.maplibre.android.geometry.LatLng
 import com.nyasar.app.R
 import androidx.compose.ui.res.stringResource
@@ -170,8 +172,8 @@ fun WaypointCrosshairScreen(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.lg),
+                color = LocalFeedCard.current,
                 shadowElevation = 8.dp
             ) {
                 Column(
@@ -209,6 +211,7 @@ fun WaypointCrosshairScreen(
                     Box {
                         OutlinedButton(
                             onClick = { showCategoryMenu = true },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.pill),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(stringResource(R.string.category) + ": ${stringResource(selectedCategory.labelRes)}")
@@ -268,6 +271,7 @@ fun WaypointCrosshairScreen(
                     ) {
                         OutlinedButton(
                             onClick = onDismiss,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.pill),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
@@ -294,6 +298,7 @@ fun WaypointCrosshairScreen(
                                 }
                             },
                             enabled = cameraTarget != null,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(NyasarRadius.pill),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(

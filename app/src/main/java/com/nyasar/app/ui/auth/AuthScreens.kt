@@ -131,6 +131,7 @@ fun LoginScreen(
         Button(
             onClick = { viewModel.signIn(email, password) },
             enabled = !form.busy && email.isNotBlank() && password.isNotBlank(),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary
@@ -226,7 +227,8 @@ fun LoginScreen(
                     }
                 },
                 enabled = !form.busy && !googleSigningIn,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 if (form.busy || googleSigningIn) {
                     CircularProgressIndicator(
@@ -308,6 +310,7 @@ fun ForgotPasswordScreen(
         Button(
             onClick = { viewModel.sendPasswordReset(email) },
             enabled = !resetState.busy && email.isNotBlank(),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary
@@ -417,7 +420,8 @@ fun EmailOtpScreen(
             Button(
                 onClick = { viewModel.sendEmailOtp(email) },
                 enabled = !state.busy && email.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
@@ -468,7 +472,8 @@ fun EmailOtpScreen(
             Button(
                 onClick = { viewModel.verifyEmailOtp(code) },
                 enabled = !state.busy && code.length == 6,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
@@ -602,6 +607,7 @@ fun RegisterScreen(
                 OutlinedButton(
                     onClick = { viewModel.resendConfirmationEmail() },
                     enabled = !resend.busy,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
                     if (resend.busy) {
@@ -661,7 +667,8 @@ fun RegisterScreen(
                 onClick = { viewModel.signUp(email, password) },
                 enabled = !form.busy && email.isNotBlank() &&
                     password.length >= 6 && password == confirm,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
@@ -778,6 +785,7 @@ fun ChooseUsernameScreen(
         Button(
             onClick = { needsUsername?.let { viewModel.confirmUsername(it.userId, username) } },
             enabled = !form.busy && form.available == true,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary
@@ -817,8 +825,12 @@ private fun AuthScaffold(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     Scaffold(
+        containerColor = com.nyasar.app.ui.theme.LocalFeedCanvas.current,
         topBar = {
             TopAppBar(
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = com.nyasar.app.ui.theme.LocalFeedCanvas.current
+                ),
                 title = { Text(title) },
                 navigationIcon = {
                     if (showBack) {

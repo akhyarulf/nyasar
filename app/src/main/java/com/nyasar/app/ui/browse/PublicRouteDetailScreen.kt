@@ -953,7 +953,7 @@ fun PublicRouteDetailScreen(
                 activeOverlays = activeOverlays,
                 myRoutes = myRouteLines,
                 track = ready.track,
-                trackColorOverride = "#42A5F5"
+                showTrackEndpoints = true
             )
             Row(
                 modifier = Modifier

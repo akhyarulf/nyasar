@@ -159,9 +159,12 @@ fun EditPublicationPage(
             decorFitsSystemWindows = false
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize(), color = com.nyasar.app.ui.theme.LocalFeedCanvas.current) {
             Column(Modifier.fillMaxSize().imePadding()) {
                 TopAppBar(
+                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                        containerColor = com.nyasar.app.ui.theme.LocalFeedCanvas.current
+                    ),
                     title = { Text(title, fontWeight = FontWeight.SemiBold) },
                     navigationIcon = {
                         IconButton(onClick = { requestClose() }) {
@@ -373,7 +376,7 @@ fun EditPublicationPage(
 
                 // Fixed footer: the primary action never scrolls out of reach,
                 // with an explicit way out next to it (no swipe gesture here).
-                Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surface) {
+                Surface(tonalElevation = 0.dp, color = com.nyasar.app.ui.theme.LocalFeedCanvas.current) {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -383,12 +386,14 @@ fun EditPublicationPage(
                     ) {
                         OutlinedButton(
                             onClick = { requestClose() },
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+                            modifier = Modifier.weight(1f).height(52.dp)
                         ) { Text(stringResource(R.string.cancel)) }
                         Button(
                             onClick = { submit() },
                             enabled = dirty && name.isNotBlank(),
-                            modifier = Modifier.weight(1.6f)
+                            shape = RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+                            modifier = Modifier.weight(1.6f).height(52.dp)
                         ) { Text(stringResource(R.string.edit_publish_save)) }
                     }
                 }

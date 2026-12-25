@@ -1,6 +1,7 @@
 package com.nyasar.app.ui.recording
 
 import com.nyasar.app.ui.theme.LocalFeedCanvas
+import com.nyasar.app.ui.theme.LocalFeedCard
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -155,9 +156,9 @@ fun PostRecordingForm(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(NyasarRadius.md),
+                shape = RoundedCornerShape(NyasarRadius.card),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    containerColor = LocalFeedCard.current
                 )
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -386,6 +387,7 @@ fun PostRecordingForm(
                     )
                 },
                 enabled = canSave,
+                shape = RoundedCornerShape(NyasarRadius.pill),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
@@ -434,6 +436,7 @@ fun PostRecordingForm(
                     )
                 },
                 enabled = canSave,
+                shape = RoundedCornerShape(NyasarRadius.pill),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
                 Text(stringResource(R.string.save_as_draft))
@@ -443,6 +446,7 @@ fun PostRecordingForm(
 
             OutlinedButton(
                 onClick = { showDiscardDialog = true },
+                shape = RoundedCornerShape(NyasarRadius.pill),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error

@@ -272,8 +272,8 @@ fun DrawRouteScreen(
         // feedback while drawing, without needing to open anything else.
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            tonalElevation = 4.dp,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.lg),
+            color = com.nyasar.app.ui.theme.LocalFeedCard.current,
             shadowElevation = 4.dp
         ) {
             Row(
@@ -316,7 +316,8 @@ fun DrawRouteScreen(
                 }
                 Button(
                     onClick = { showFinishSheet = true },
-                    enabled = state.canFinish
+                    enabled = state.canFinish,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill)
                 ) {
                     Text(stringResource(R.string.done))
                 }
@@ -504,7 +505,8 @@ private fun FinishRouteSheet(
             Button(
                 onClick = { onConfirm(name, false) },
                 enabled = !saving,
-                modifier = Modifier.fillMaxWidth()
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Text(stringResource(R.string.save))
             }
@@ -512,7 +514,8 @@ private fun FinishRouteSheet(
             OutlinedButton(
                 onClick = { onConfirm(name, true) },
                 enabled = !saving,
-                modifier = Modifier.fillMaxWidth()
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(com.nyasar.app.ui.theme.NyasarRadius.pill),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Text(stringResource(R.string.save_and_navigate))
             }

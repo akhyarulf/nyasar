@@ -396,7 +396,6 @@ fun RoutePreviewScreen(
                 // blue. The full-load heuristic without an actualTrack reads
                 // the list as a walked path (green, ActivityDetail semantics)
                 // which was never this screen's look.
-                trackColorOverride = "#42A5F5",
                 // Start/finish dots (the static browse preview has them, this
                 // live map didn't — so the blue line had no direction).
                 showTrackEndpoints = true,
@@ -766,7 +765,6 @@ fun RoutePreviewScreen(
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
                 track = state.track,
-                trackColorOverride = "#42A5F5",
                 // Start/finish dots (the static browse preview has them, this
                 // live map didn't — so the blue line had no direction).
                 showTrackEndpoints = true,

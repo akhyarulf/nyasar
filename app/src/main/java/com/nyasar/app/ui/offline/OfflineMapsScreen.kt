@@ -173,7 +173,10 @@ private fun OfflineRegionCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Surface(shape = RoundedCornerShape(NyasarRadius.md), tonalElevation = 2.dp) {
+    Surface(
+        shape = RoundedCornerShape(NyasarRadius.card),
+        color = com.nyasar.app.ui.theme.LocalFeedCard.current
+    ) {
         Column {
             // Static snapshot preview of the coverage area (lightweight:
             // one MapSnapshotter render, disk-cached — no live GL map per
@@ -277,8 +280,14 @@ private fun OfflineRegionCard(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.downloading))
                     }
-                    item.completed -> Button(onClick = onPrimaryAction) { Text(stringResource(R.string.view_on_map)) }
-                    else -> Button(onClick = onPrimaryAction) { Text(stringResource(R.string.continue_download)) }
+                    item.completed -> Button(
+                        onClick = onPrimaryAction,
+                        shape = RoundedCornerShape(NyasarRadius.pill)
+                    ) { Text(stringResource(R.string.view_on_map)) }
+                    else -> Button(
+                        onClick = onPrimaryAction,
+                        shape = RoundedCornerShape(NyasarRadius.pill)
+                    ) { Text(stringResource(R.string.continue_download)) }
                 }
             }
         }

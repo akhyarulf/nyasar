@@ -51,7 +51,10 @@ fun RouteReplayStats(
         } else {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+                animationSpec = tween(
+                    durationMillis = MAP_FLYOVER_DURATION_MS.toInt(),
+                    easing = FastOutSlowInEasing
+                )
             )
         }
     }

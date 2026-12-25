@@ -2217,11 +2217,13 @@ private fun addReliefAndBuildings(style: org.maplibre.android.maps.Style) {
     if (style.getLayer(LAYER_HILLSHADE) == null) {
         val hillshade = org.maplibre.android.style.layers.HillshadeLayer(LAYER_HILLSHADE, SOURCE_RELIEF_DEM)
             .withProperties(
-                PropertyFactory.hillshadeExaggeration(0.55f),
+                // Kekuatan bayangan diturunkan agar bukit tetap terbaca tanpa
+                // menggelapkan peta dasar atau mengganggu garis rute oranye.
+                PropertyFactory.hillshadeExaggeration(0.28f),
                 PropertyFactory.hillshadeIlluminationDirection(315f),
-                PropertyFactory.hillshadeShadowColor("#6B6B6B"),
+                PropertyFactory.hillshadeShadowColor("#9A9A9A"),
                 PropertyFactory.hillshadeHighlightColor("#FFFFFF"),
-                PropertyFactory.hillshadeAccentColor("#8A7A66")
+                PropertyFactory.hillshadeAccentColor("#B0A594")
             )
         style.addLayer(hillshade)
     }
@@ -2235,14 +2237,16 @@ private fun addReliefAndBuildings(style: org.maplibre.android.maps.Style) {
                 )
             )
             withProperties(
-                PropertyFactory.fillExtrusionColor("#D6D0C4"),
+                // Bangunan 3D dibuat tembus pandang dan netral supaya tidak
+                // menutupi garis rute/penanda di atasnya.
+                PropertyFactory.fillExtrusionColor("#CFC9BD"),
                 PropertyFactory.fillExtrusionHeight(
                     org.maplibre.android.style.expressions.Expression.get("render_height")
                 ),
                 PropertyFactory.fillExtrusionBase(
                     org.maplibre.android.style.expressions.Expression.get("render_min_height")
                 ),
-                PropertyFactory.fillExtrusionOpacity(0.85f)
+                PropertyFactory.fillExtrusionOpacity(0.45f)
             )
         }
         style.addLayer(building)

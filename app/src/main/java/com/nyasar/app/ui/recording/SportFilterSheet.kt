@@ -24,6 +24,7 @@ import com.nyasar.app.recording.SportCategory
 import com.nyasar.app.recording.SportType
 import com.nyasar.app.R
 import com.nyasar.app.ui.theme.NyasarRadius
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,12 +36,17 @@ fun SportFilterSheet(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     
-    val filteredSports = remember(searchQuery) {
-        if (searchQuery.isBlank()) {
+    val context = LocalContext.current
+    val filteredSports = remember(searchQuery, context) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
             SportType.entries
         } else {
-            SportType.entries.filter { 
-                it.enLabel.contains(searchQuery, ignoreCase = true) 
+            SportType.entries.filter {
+                // Cocokkan nama Inggris maupun label yang sedang tampil
+                // (mengikuti locale aktif, mis. label Indonesia).
+                it.enLabel.contains(q, ignoreCase = true) ||
+                    context.getString(it.labelRes).contains(q, ignoreCase = true)
             }
         }
     }

@@ -346,6 +346,7 @@
     <!-- Splits -->
     <string name="km">Km</string>
     <string name="pace">Pace</string>
+    <string name="stat_pace_100m">Pace /100m</string>
     <string name="elev">Elev</string>
 
     <!-- Navigation additional -->
@@ -450,6 +451,9 @@
     <string name="share_stat_max_speed">Max Speed</string>
     <string name="share_stat_points">Points</string>
     <string name="share_stat_duration">Duration</string>
+    <string name="share_stat_moving_time">Moving Time</string>
+    <string name="share_stat_pace_100m">Pace /100m</string>
+    <string name="share_stat_speed">Speed</string>
 
     <!-- Share card template picker -->
     <string name="share_tpl_map">Map</string>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.nyasar.app.recording.ShareMetric
+import com.nyasar.app.recording.SportMetrics
 import com.nyasar.app.recording.SportType
 import androidx.compose.material.icons.outlined.Hiking
 import androidx.compose.material.icons.outlined.Image
@@ -724,34 +725,56 @@ private fun ActivityCard(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(NyasarSpacing.md)
                 ) {
-                    StatColumn(
-                        label = stringResource(R.string.distance),
-                        value = "%.2f km".format(activity.distanceMeters / 1000.0),
-                        modifier = Modifier.weight(1f)
-                    )
                     val metric = SportType.fromString(activity.sportType).primaryMetric
-                    if (metric == ShareMetric.PACE) {
-                        val pace = if (activity.distanceMeters > 0 && activity.movingTimeMs > 0) {
-                            val paceMinPerKm = (activity.movingTimeMs / 60000.0) / (activity.distanceMeters / 1000.0)
-                            val pm = paceMinPerKm.toInt()
-                            val ps = ((paceMinPerKm - pm) * 60).toInt()
-                            "%d:%02d /km".format(pm, ps)
-                        } else "- /km"
-                        StatColumn(label = stringResource(R.string.pace), value = pace, modifier = Modifier.weight(1f))
+                    if (metric == ShareMetric.DURATION) {
+                        // Gym/yoga/raket/bola: Strava menonjolkan waktu, bukan
+                        // jarak atau tempo.
+                        StatColumn(
+                            label = stringResource(R.string.time),
+                            value = formatDuration(activity.elapsedTimeMs),
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatColumn(
+                            label = stringResource(R.string.stat_moving_time),
+                            value = formatDuration(activity.movingTimeMs),
+                            modifier = Modifier.weight(1f)
+                        )
                     } else {
                         StatColumn(
-                            label = stringResource(R.string.elev_gain),
-                            value = "${activity.elevationGainM?.roundToInt() ?: 0} m",
+                            label = stringResource(R.string.distance),
+                            value = "%.2f km".format(activity.distanceMeters / 1000.0),
+                            modifier = Modifier.weight(1f)
+                        )
+                        when (metric) {
+                            ShareMetric.PACE -> StatColumn(
+                                label = stringResource(R.string.pace),
+                                value = SportMetrics.formatPacePerKm(activity.distanceMeters, activity.movingTimeMs),
+                                modifier = Modifier.weight(1f)
+                            )
+                            ShareMetric.SWIM_PACE -> StatColumn(
+                                label = stringResource(R.string.stat_pace_100m),
+                                value = SportMetrics.formatPacePer100m(activity.distanceMeters, activity.movingTimeMs),
+                                modifier = Modifier.weight(1f)
+                            )
+                            ShareMetric.SPEED -> StatColumn(
+                                label = stringResource(R.string.speed),
+                                value = SportMetrics.formatSpeedKmh(activity.avgSpeedKmh, activity.distanceMeters, activity.movingTimeMs),
+                                modifier = Modifier.weight(1f)
+                            )
+                            else -> StatColumn(
+                                label = stringResource(R.string.elev_gain),
+                                value = "${activity.elevationGainM?.roundToInt() ?: 0} m",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        // Left-aligned like the other two: a flush-right "Time"
+                        // read as a separate block and opened a hole mid-row.
+                        StatColumn(
+                            label = stringResource(R.string.time),
+                            value = formatDuration(activity.elapsedTimeMs),
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    // Left-aligned like the other two: a flush-right "Time"
-                    // read as a separate block and opened a hole mid-row.
-                    StatColumn(
-                        label = stringResource(R.string.time),
-                        value = formatDuration(activity.elapsedTimeMs),
-                        modifier = Modifier.weight(1f)
-                    )
                 }
             }
 

@@ -48,6 +48,7 @@ import com.nyasar.app.gpx.model.TrackPoint
 import com.nyasar.app.navigation.ElevationStats
 import com.nyasar.app.navigation.LatLng
 import com.nyasar.app.recording.ShareMetric
+import com.nyasar.app.recording.SportMetrics
 import com.nyasar.app.recording.SportType
 import com.nyasar.app.ui.components.ElevationPoint
 import com.nyasar.app.ui.components.ElevationProfile
@@ -751,63 +752,84 @@ private fun ActivityDetailContent(
             // instead: what the activity WAS, then how fast it moved.
             val primaryMetric = SportType.fromString(activity.sportType).primaryMetric
             SectionHeader(stringResource(R.string.activity_section_summary))
-            InlineStatsGrid(
-                listOf(
-                    InlineStat(
-                        stringResource(R.string.stat_distance),
-                        "%.2f km".format(activity.distanceMeters / 1000.0)
-                    ),
-                    InlineStat(
-                        stringResource(R.string.stat_moving_time),
-                        formatDuration(activity.movingTimeMs)
-                    ),
-                    InlineStat(
-                        stringResource(R.string.elevation_gain),
-                        activity.elevationGainM?.let { "+${it.roundToInt()} m" } ?: "—"
+            if (primaryMetric == ShareMetric.DURATION) {
+                // Gym/yoga/raket/bola: Strava menonjolkan waktu, bukan jarak.
+                InlineStatsGrid(
+                    listOf(
+                        InlineStat(
+                            stringResource(R.string.stat_total_time),
+                            formatDuration(activity.elapsedTimeMs)
+                        ),
+                        InlineStat(
+                            stringResource(R.string.stat_moving_time),
+                            formatDuration(activity.movingTimeMs)
+                        )
                     )
                 )
-            )
+            } else {
+                InlineStatsGrid(
+                    listOf(
+                        InlineStat(
+                            stringResource(R.string.stat_distance),
+                            "%.2f km".format(activity.distanceMeters / 1000.0)
+                        ),
+                        InlineStat(
+                            stringResource(R.string.stat_moving_time),
+                            formatDuration(activity.movingTimeMs)
+                        ),
+                        InlineStat(
+                            stringResource(R.string.elevation_gain),
+                            activity.elevationGainM?.let { "+${it.roundToInt()} m" } ?: "—"
+                        )
+                    )
+                )
 
-            // Pace only where it means something: "24:00 /km" on a hike is the
-            // reciprocal of walking speed, not a number a hiker reads — hikes
-            // get total time there instead. Either way: three cells, never a
-            // two-cell row with a hole.
-            SectionHeader(stringResource(R.string.speed))
-            InlineStatsGrid(
-                buildList {
-                    if (primaryMetric == ShareMetric.PACE) {
+                // Metrik kecepatan sesuai jenis olahraga (Strava): tempo per km
+                // untuk olahraga kaki, tempo per 100 m untuk renang, kecepatan
+                // km/jam untuk sepeda/air/salju/skate, sisanya tanpa tempo.
+                SectionHeader(stringResource(R.string.speed))
+                InlineStatsGrid(
+                    buildList {
+                        when (primaryMetric) {
+                            ShareMetric.PACE -> add(
+                                InlineStat(
+                                    stringResource(R.string.pace),
+                                    formatPace(activity.distanceMeters, activity.movingTimeMs)
+                                )
+                            )
+                            ShareMetric.SWIM_PACE -> add(
+                                InlineStat(
+                                    stringResource(R.string.stat_pace_100m),
+                                    SportMetrics.formatPacePer100m(activity.distanceMeters, activity.movingTimeMs)
+                                )
+                            )
+                            else -> {}
+                        }
                         add(
                             InlineStat(
-                                stringResource(R.string.pace),
-                                formatPace(activity.distanceMeters, activity.movingTimeMs)
+                                stringResource(R.string.stat_avg_speed),
+                                activity.avgSpeedKmh?.let { SpeedUtils.formatSpeed(it, speedUnit, 1) } ?: "—"
                             )
                         )
-                    }
-                    add(
-                        InlineStat(
-                            stringResource(R.string.stat_avg_speed),
-                            activity.avgSpeedKmh?.let { SpeedUtils.formatSpeed(it, speedUnit, 1) } ?: "—"
-                        )
-                    )
-                    add(
-                        InlineStat(
-                            stringResource(R.string.stat_max_speed),
-                            activity.maxSpeedKmh?.let { SpeedUtils.formatSpeed(it, speedUnit, 1) } ?: "—"
-                        )
-                    )
-                    // Hikes keep a third cell too (no orphan row): total time
-                    // is the number a hiker reads next to speed, long before
-                    // pace. Elevation loss lives with the elevation summary.
-                    if (primaryMetric != ShareMetric.PACE) {
                         add(
                             InlineStat(
-                                stringResource(R.string.stat_total_time),
-                                formatDuration(activity.elapsedTimeMs)
+                                stringResource(R.string.stat_max_speed),
+                                activity.maxSpeedKmh?.let { SpeedUtils.formatSpeed(it, speedUnit, 1) } ?: "—"
                             )
                         )
+                        // Tanpa tempo (SPEED/ELEVATION): sel ketiga = waktu total
+                        // supaya baris tetap tiga sel, tanpa sel kosong.
+                        if (primaryMetric != ShareMetric.PACE && primaryMetric != ShareMetric.SWIM_PACE) {
+                            add(
+                                InlineStat(
+                                    stringResource(R.string.stat_total_time),
+                                    formatDuration(activity.elapsedTimeMs)
+                                )
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
 
             // GPS quality: one verdict a person can act on, with the numbers
             // behind it one tap away — the old version led with "weak fixes"

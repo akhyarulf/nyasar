@@ -15,6 +15,7 @@ import com.nyasar.app.R
 import com.nyasar.app.data.db.ActivityEntity
 import com.nyasar.app.gpx.model.TrackPoint
 import com.nyasar.app.recording.ShareMetric
+import com.nyasar.app.recording.SportMetrics
 import com.nyasar.app.recording.SportType
 import com.nyasar.app.ui.map.MapSnapshotHelper
 import org.maplibre.android.geometry.LatLngBounds
@@ -148,13 +149,24 @@ object ShareCardGenerator {
      *  card, Activity Detail, live recording) — was elapsed-based, which
      *  contradicted this same card's own Time value and the History card
      *  (2026-09 user report "kok beda-beda?"). */
-    private fun formatPace(a: ActivityEntity): String {
-        if (a.distanceMeters <= 0 || a.movingTimeMs <= 0) return "- /km"
-        val paceMinPerKm = (a.movingTimeMs / 60000.0) / (a.distanceMeters / 1000.0)
-        val pm = paceMinPerKm.toInt()
-        val ps = ((paceMinPerKm - pm) * 60).toInt()
-        return "%d:%02d /km".format(pm, ps)
-    }
+    private fun formatPace(a: ActivityEntity): String =
+        SportMetrics.formatPacePerKm(a.distanceMeters, a.movingTimeMs)
+
+    private fun formatSwimPace(a: ActivityEntity): String =
+        SportMetrics.formatPacePer100m(a.distanceMeters, a.movingTimeMs)
+
+    private fun formatSpeed(a: ActivityEntity): String =
+        SportMetrics.formatSpeedKmh(a.avgSpeedKmh, a.distanceMeters, a.movingTimeMs)
+
+    /** Pasangan label/nilai metrik utama sesuai jenis olahraga. */
+    private fun metricStat(ctx: android.content.Context, a: ActivityEntity): Pair<String, String> =
+        when (sportMetric(a)) {
+            ShareMetric.PACE -> ctx.getString(R.string.share_stat_pace) to formatPace(a)
+            ShareMetric.SWIM_PACE -> ctx.getString(R.string.share_stat_pace_100m) to formatSwimPace(a)
+            ShareMetric.SPEED -> ctx.getString(R.string.share_stat_speed) to formatSpeed(a)
+            ShareMetric.ELEVATION -> ctx.getString(R.string.share_stat_elev_gain) to "\u2191 ${formatElevGain(a)}"
+            ShareMetric.DURATION -> ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+        }
 
     private fun formatElevGain(a: ActivityEntity): String =
         a.elevationGainM?.let { "${it.roundToInt()} m" } ?: "0 m"
@@ -171,14 +183,18 @@ object ShareCardGenerator {
     }
 
     /** The 2–3 label/value columns every stats bar shows, per sport metric. */
-    private fun statColumns(ctx: android.content.Context, a: ActivityEntity): List<Pair<String, String>> = buildList {
-        add(ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0))
-        add(ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs))
-        if (sportMetric(a) == ShareMetric.PACE) {
-            add(ctx.getString(R.string.share_stat_pace) to formatPace(a))
-        } else {
-            add(ctx.getString(R.string.share_stat_elev_gain) to "\u2191 ${formatElevGain(a)}")
+    private fun statColumns(ctx: android.content.Context, a: ActivityEntity): List<Pair<String, String>> {
+        if (sportMetric(a) == ShareMetric.DURATION) {
+            return listOf(
+                ctx.getString(R.string.share_stat_duration) to formatDuration(a.elapsedTimeMs),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
         }
+        return listOf(
+            ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+            ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
+            metricStat(ctx, a)
+        )
     }
 
     // ── Sport icon badge — the exact Material glyph set behind
@@ -408,13 +424,15 @@ object ShareCardGenerator {
         val dist = "%.2f km".format(a.distanceMeters / 1000.0)
         val dur = formatDuration(a.elapsedTimeMs)
 
-        block(ctx.getString(R.string.share_stat_distance), dist, CARD_H * 0.235f, CARD_H * 0.295f)
-        if (sportMetric(a) == ShareMetric.PACE) {
-            block(ctx.getString(R.string.share_stat_pace), formatPace(a), CARD_H * 0.375f, CARD_H * 0.435f)
+        if (sportMetric(a) == ShareMetric.DURATION) {
+            block(ctx.getString(R.string.share_stat_time), dur, CARD_H * 0.235f, CARD_H * 0.295f)
+            block(ctx.getString(R.string.share_stat_moving_time), formatDuration(a.movingTimeMs), CARD_H * 0.375f, CARD_H * 0.435f)
         } else {
-            block(ctx.getString(R.string.share_stat_elev_gain), "\u2191 ${formatElevGain(a)}", CARD_H * 0.375f, CARD_H * 0.435f)
+            block(ctx.getString(R.string.share_stat_distance), dist, CARD_H * 0.235f, CARD_H * 0.295f)
+            val primary = metricStat(ctx, a)
+            block(primary.first, primary.second, CARD_H * 0.375f, CARD_H * 0.435f)
+            block(ctx.getString(R.string.share_stat_time), dur, CARD_H * 0.515f, CARD_H * 0.575f)
         }
-        block(ctx.getString(R.string.share_stat_time), dur, CARD_H * 0.515f, CARD_H * 0.575f)
 
         // Route centered below the stats — green fill over dark casing (the
         // same two-layer trick as the map template; no orange in the palette).
@@ -604,16 +622,18 @@ object ShareCardGenerator {
         // big values (Strava's label treatment).
         val lblP = textPaint(STAT_LABEL_SIZE, BOLD_TYPEFACE, 0xF2FFFFFF.toInt())
         val valP = textPaint(64f, BOLD_TYPEFACE, WHITE)
-        val primary: Pair<String, String> = if (sportMetric(a) == ShareMetric.PACE) {
-            ctx.getString(R.string.share_stat_pace) to formatPace(a)
+        val columns = if (sportMetric(a) == ShareMetric.DURATION) {
+            listOf(
+                ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
         } else {
-            ctx.getString(R.string.share_stat_elev_gain) to "\u2191 ${formatElevGain(a)}"
+            listOf(
+                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+                metricStat(ctx, a),
+                ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs)
+            )
         }
-        val columns = listOf(
-            ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
-            primary,
-            ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs)
-        )
         val gap = 72f
         val widths = columns.map { maxOf(lblP.measureText(it.first), valP.measureText(it.second)) }
         val groupW = widths.sum() + gap * (columns.size - 1)
@@ -689,18 +709,21 @@ object ShareCardGenerator {
         // Row 2: three stat columns left-aligned from the same edge —
         // the shared stat-row helper gives Strava's bold-white labels over
         // big values and auto-shrinks for pathological lengths.
-        val primary: Pair<String, String> = if (sportMetric(a) == ShareMetric.PACE) {
-            ctx.getString(R.string.share_stat_pace) to formatPace(a)
+        val columns = if (sportMetric(a) == ShareMetric.DURATION) {
+            listOf(
+                ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
         } else {
-            ctx.getString(R.string.share_stat_elev_gain) to "\u2191 ${formatElevGain(a)}"
+            listOf(
+                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+                metricStat(ctx, a),
+                ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs)
+            )
         }
         drawStatRow(
             c, ctx,
-            columns = listOf(
-                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
-                primary,
-                ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs)
-            ),
+            columns = columns,
             leftX = leftX, rightX = CARD_W - 90f,
             labelBaselineY = glyphY + glyphSize + 140f, valueGap = 74f
         )
@@ -735,23 +758,36 @@ object ShareCardGenerator {
 
         // Six stats — label/value pairs, same typography as the other cards
         // (no arrows — Strava's subscriber card shows bare numbers).
-        val primary: Pair<String, String> = if (sportMetric(a) == ShareMetric.PACE) {
-            ctx.getString(R.string.share_stat_pace) to formatPace(a)
+        val rows: List<List<Pair<String, String>>> = if (sportMetric(a) == ShareMetric.DURATION) {
+            listOf(
+                listOf(
+                    ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
+                    ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs),
+                    ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0)
+                ),
+                listOf(
+                    ctx.getString(R.string.share_stat_elev_gain) to formatElevGain(a),
+                    ctx.getString(R.string.share_stat_elev_loss) to formatElevLoss(a)
+                )
+            )
         } else {
-            ctx.getString(R.string.share_stat_elev_gain) to formatElevGain(a)
+            val primaryRaw = metricStat(ctx, a)
+            val primary = primaryRaw.first to primaryRaw.second.removePrefix("\u2191")
+            listOf(
+                listOf(
+                    ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+                    primary,
+                    ctx.getString(R.string.share_stat_max_elev) to formatMaxElev(track)
+                ),
+                listOf(
+                    ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
+                    ctx.getString(R.string.share_stat_elev_gain) to formatElevGain(a),
+                    ctx.getString(R.string.share_stat_elev_loss) to formatElevLoss(a)
+                )
+            )
         }
-        val row1 = listOf(
-            ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
-            primary,
-            ctx.getString(R.string.share_stat_max_elev) to formatMaxElev(track)
-        )
-        val row2 = listOf(
-            ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
-            ctx.getString(R.string.share_stat_elev_gain) to formatElevGain(a),
-            ctx.getString(R.string.share_stat_elev_loss) to formatElevLoss(a)
-        )
 
-        drawAlignedStatGrid(c, ctx, rows = listOf(row1, row2), leftX = leftX,
+        drawAlignedStatGrid(c, ctx, rows = rows, leftX = leftX,
             rightX = CARD_W - 90f, firstBaselineY = glyphY + glyphSize + 120f,
             rowPitch = 190f, startValueSize = 58f)
     }

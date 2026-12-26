@@ -756,6 +756,16 @@ private fun ActivityCard(
                                 value = SportMetrics.formatPacePer100m(activity.distanceMeters, activity.movingTimeMs),
                                 modifier = Modifier.weight(1f)
                             )
+                            ShareMetric.ROW_PACE -> StatColumn(
+                                label = stringResource(R.string.stat_pace_500m),
+                                value = SportMetrics.formatPacePer500m(activity.distanceMeters, activity.movingTimeMs),
+                                modifier = Modifier.weight(1f)
+                            )
+                            ShareMetric.DISTANCE -> StatColumn(
+                                label = stringResource(R.string.stat_moving_time),
+                                value = formatDuration(activity.movingTimeMs),
+                                modifier = Modifier.weight(1f)
+                            )
                             ShareMetric.SPEED -> StatColumn(
                                 label = stringResource(R.string.speed),
                                 value = SportMetrics.formatSpeedKmh(activity.avgSpeedKmh, activity.distanceMeters, activity.movingTimeMs),

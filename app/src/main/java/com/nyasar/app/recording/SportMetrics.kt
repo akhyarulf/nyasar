@@ -25,6 +25,15 @@ object SportMetrics {
         return "%d:%02d /100m".format(pm, ps)
     }
 
+    /** Tempo dayung per 500 m dari waktu bergerak, mis. "2:05 /500m". */
+    fun formatPacePer500m(distanceMeters: Double, movingTimeMs: Long): String {
+        if (distanceMeters <= 0.0 || movingTimeMs <= 0L) return "- /500m"
+        val paceSecPer500 = (movingTimeMs / 1000.0) / (distanceMeters / 500.0)
+        val pm = (paceSecPer500 / 60).toInt()
+        val ps = (paceSecPer500 - pm * 60).toInt()
+        return "%d:%02d /500m".format(pm, ps)
+    }
+
     /** Kecepatan rata-rata km/jam: pakai nilai tercatat, atau hitung ulang
      *  dari jarak/waktu bergerak bila nilai tercatat tidak tersedia. */
     fun avgSpeedKmh(recorded: Double?, distanceMeters: Double, movingTimeMs: Long): Double? {

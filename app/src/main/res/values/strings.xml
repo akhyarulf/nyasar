@@ -349,6 +349,7 @@
     <string name="km">Km</string>
     <string name="pace">Tempo</string>
     <string name="stat_pace_100m">Tempo /100m</string>
+    <string name="stat_pace_500m">Tempo /500m</string>
     <string name="elev">Elev</string>
 
     <!-- Navigation additional -->
@@ -455,6 +456,7 @@
     <string name="share_stat_duration">Duration</string>
     <string name="share_stat_moving_time">Moving Time</string>
     <string name="share_stat_pace_100m">Pace /100m</string>
+    <string name="share_stat_pace_500m">Pace /500m</string>
     <string name="share_stat_speed">Speed</string>
 
     <!-- Share card template picker -->
@@ -479,12 +481,14 @@
     <string name="sport_mountain_bike_ride">Sepeda Gunung</string>
     <string name="sport_gravel_ride">Sepeda Gravel</string>
     <string name="sport_e_bike_ride">Sepeda Listrik</string>
+    <string name="sport_e_mountain_bike_ride">Sepeda Gunung Listrik</string>
     <string name="sport_swim">Renang</string>
     <string name="sport_row">Dayung</string>
+    <string name="sport_virtual_row">Dayung Virtual</string>
     <string name="sport_kayak">Kayak</string>
     <string name="sport_sail">Layar</string>
     <string name="sport_surf">Selancar</string>
-    <string name="sport_ski">Ski</string>
+    <string name="sport_ski">Ski Alpine</string>
     <string name="sport_snowboard">Snowboard</string>
     <string name="sport_snowshoe">Sepatu Salju</string>
     <string name="sport_ice_skate">Seluncur Es</string>
@@ -493,6 +497,9 @@
     <string name="sport_hiit">HIIT</string>
     <string name="sport_tennis">Tenis</string>
     <string name="sport_soccer">Sepak Bola</string>
+    <string name="sport_basketball">Basket</string>
+    <string name="sport_volleyball">Bola Voli</string>
+    <string name="sport_dance">Tari</string>
     <string name="sport_golf">Golf</string>
     <string name="sport_martial_arts">Bela Diri</string>
     <string name="sport_virtual_run">Lari Virtual</string>
@@ -508,15 +515,22 @@
     <string name="sport_rock_climb">Panjat Tebing</string>
     <string name="sport_crossfit">Crossfit</string>
     <string name="sport_elliptical">Elliptical</string>
+    <string name="sport_workout">Latihan</string>
+    <string name="sport_hybrid_racing">Hybrid Racing</string>
+    <string name="sport_physical_therapy">Fisioterapi</string>
     <string name="sport_stair_stepper">Stair Stepper</string>
     <string name="sport_pilates">Pilates</string>
     <string name="sport_badminton">Bulu Tangkis</string>
     <string name="sport_table_tennis">Tenis Meja</string>
     <string name="sport_squash">Squash</string>
     <string name="sport_pickleball">Pickleball</string>
+    <string name="sport_padel">Padel</string>
+    <string name="sport_racquetball">Racquetball</string>
     <string name="sport_boxing">Tinju</string>
     <string name="sport_cricket">Kriket</string>
     <string name="sport_handcycle">Sepeda Tangan</string>
+    <string name="sport_roller_ski">Roller Ski</string>
+    <string name="sport_velomobile">Velomobile</string>
     <string name="sport_unspecified">Tidak ditentukan</string>
     <string name="sport_category_foot">Olahraga Kaki</string>
     <string name="sport_category_cycle">Olahraga Sepeda</string>

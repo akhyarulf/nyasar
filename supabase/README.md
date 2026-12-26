@@ -17,7 +17,7 @@ dengan migration `username_is_set` sebelumnya).
 | `migrations/0008_storage_hygiene.sql` | Sinyal `profiles.last_seen_at` (trigger dari `auth.refresh_tokens` — app-version-proof) + RPC helper `list_orphan_gpx_objects()` / `list_inactive_user_ids()` untuk sweep kuota Storage | ✅ LIVE — ⚠️ **isi fungsinya BUG, digantikan 0009** |
 | `migrations/0009_fix_orphan_gpx_sweep.sql` | Perbaikan `list_orphan_gpx_objects()`: deteksi orphan sekarang mengurai NAMA objek (`{uid}/{routeId}.gpx.gz`), bukan `storage.foldername()[2]` yang selalu NULL | ⏳ **WAJIB dijalankan manual — tanpa ini sweep harian menghapus SEMUA file GPX** |
 | `migrations/0010_browse_near_me_index.sql` | Index geografis `idx_routes_geo_start` untuk filter "Dekat saya" di Jelajah | ✅ LIVE |
-| `migrations/0011_add_sport_types.sql` | Perluas CHECK `sport_type` di `routes` + `activity_backups` mengikuti enum SportType (48 nilai: jenis dasar + sepeda gunung/gravel/listrik/virtual, air, salju, gym, raket, bola, panjat, skate) | ⏳ **Perlu dijalankan manual SEBELUM app versi baru dipakai publish/backup** |
+| `migrations/0011_add_sport_types.sql` | Perluas CHECK `sport_type` di `routes` + `activity_backups` mengikuti enum SportType (60 nilai: daftar lengkap Strava — jenis dasar, sepeda gunung/gravel/listrik/e-MTB/virtual/velomobile, air + dayung virtual, salju + roller ski, gym/workout/fisioterapi/hybrid racing, raket/padel/racquetball, bola/basket/voli/dansa, panjat, skate) | ⏳ **Perlu dijalankan manual SEBELUM app versi baru dipakai publish/backup** |
 
 > ⚠️ **0009 penting.** `storage.foldername()` hanya mengembalikan segmen
 > FOLDER (nama file dibuang — [docs](https://supabase.com/docs/guides/storage/schema/helper-functions)),

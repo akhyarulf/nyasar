@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.ElectricBike
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.GolfCourse
+import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Hiking
 import androidx.compose.material.icons.filled.IceSkating
@@ -24,12 +25,15 @@ import androidx.compose.material.icons.filled.Skateboarding
 import androidx.compose.material.icons.filled.Snowboarding
 import androidx.compose.material.icons.filled.Snowshoeing
 import androidx.compose.material.icons.filled.Sports
+import androidx.compose.material.icons.filled.SportsBasketball
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.SportsMartialArts
+import androidx.compose.material.icons.filled.SportsGymnastics
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SportsTennis
+import androidx.compose.material.icons.filled.SportsVolleyball
 import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material.icons.filled.Surfing
 import androidx.compose.material.icons.filled.Terrain
@@ -42,14 +46,18 @@ import com.nyasar.app.R
 /**
  * Metrik utama yang ditonjolkan per jenis olahraga, mengikuti kebiasaan
  * Strava:
- *  - PACE       → tempo per km (olahraga kaki: lari, jalan, kursi roda)
+ *  - PACE       → tempo per km (olahraga kaki: lari, jalan, hiking, sepatu
+ *                 salju, kursi roda)
  *  - SWIM_PACE  → tempo per 100 m (renang)
- *  - SPEED      → kecepatan km/jam (sepeda, air non-renang, salju, skate,
- *                 sepeda tangan)
- *  - ELEVATION  → total naik (hiking, sepatu salju, panjat tebing)
+ *  - ROW_PACE   → tempo per 500 m (dayung, dayung virtual)
+ *  - SPEED      → kecepatan km/jam (sepeda, air non-renang/non-dayung,
+ *                 salju, skate, sepeda tangan)
+ *  - ELEVATION  → total naik (panjat tebing)
+ *  - DISTANCE   → jarak + waktu saja tanpa tempo/kecepatan (ellips, stair
+ *                 stepper — Strava menampilkan jarak dan waktu)
  *  - DURATION   → waktu saja, tanpa jarak/tempo (gym, yoga, raket, bola)
  */
-enum class ShareMetric { PACE, SWIM_PACE, SPEED, ELEVATION, DURATION }
+enum class ShareMetric { PACE, SWIM_PACE, ROW_PACE, SPEED, ELEVATION, DISTANCE, DURATION }
 
 /**
  * Jenis olahraga yang didukung Nyasar. Disimpan sebagai String (nama enum)
@@ -80,7 +88,7 @@ enum class SportType(
     TRAIL_RUN(R.string.sport_trail_run, "Trail Run", Icons.Default.Sports, SportCategory.FOOT, ShareMetric.PACE),
     VIRTUAL_RUN(R.string.sport_virtual_run, "Virtual Run", Icons.Default.VideogameAsset, SportCategory.FOOT, ShareMetric.PACE),
     WALK(R.string.sport_walk, "Walk", Icons.AutoMirrored.Filled.DirectionsWalk, SportCategory.FOOT, ShareMetric.PACE),
-    HIKE(R.string.sport_hike, "Hike", Icons.Default.Hiking, SportCategory.FOOT, ShareMetric.ELEVATION),
+    HIKE(R.string.sport_hike, "Hike", Icons.Default.Hiking, SportCategory.FOOT, ShareMetric.PACE),
     WHEELCHAIR(R.string.sport_wheelchair, "Wheelchair", Icons.Default.WheelchairPickup, SportCategory.FOOT, ShareMetric.PACE),
 
     // Cycle Sports
@@ -88,32 +96,39 @@ enum class SportType(
     MOUNTAIN_BIKE_RIDE(R.string.sport_mountain_bike_ride, "Mountain Bike Ride", Icons.Default.PedalBike, SportCategory.CYCLE, ShareMetric.SPEED),
     GRAVEL_RIDE(R.string.sport_gravel_ride, "Gravel Ride", Icons.Default.DirectionsBike, SportCategory.CYCLE, ShareMetric.SPEED),
     E_BIKE_RIDE(R.string.sport_e_bike_ride, "E-Bike Ride", Icons.Default.ElectricBike, SportCategory.CYCLE, ShareMetric.SPEED),
+    E_MOUNTAIN_BIKE_RIDE(R.string.sport_e_mountain_bike_ride, "E-Mountain Bike Ride", Icons.Default.ElectricBike, SportCategory.CYCLE, ShareMetric.SPEED),
     VIRTUAL_RIDE(R.string.sport_virtual_ride, "Virtual Ride", Icons.Default.SportsEsports, SportCategory.CYCLE, ShareMetric.SPEED),
+    VELOMOBILE(R.string.sport_velomobile, "Velomobile", Icons.Default.DirectionsBike, SportCategory.CYCLE, ShareMetric.SPEED),
+    HANDCYCLE(R.string.sport_handcycle, "Handcycle", Icons.Default.DirectionsBike, SportCategory.CYCLE, ShareMetric.SPEED),
 
     // Water Sports
     SWIM(R.string.sport_swim, "Swim", Icons.Default.Pool, SportCategory.WATER, ShareMetric.SWIM_PACE),
-    ROW(R.string.sport_row, "Row", Icons.Default.Rowing, SportCategory.WATER, ShareMetric.SPEED),
+    ROW(R.string.sport_row, "Rowing", Icons.Default.Rowing, SportCategory.WATER, ShareMetric.ROW_PACE),
+    VIRTUAL_ROW(R.string.sport_virtual_row, "Virtual Row", Icons.Default.Rowing, SportCategory.WATER, ShareMetric.ROW_PACE),
     KAYAK(R.string.sport_kayak, "Kayak", Icons.Default.Kayaking, SportCategory.WATER, ShareMetric.SPEED),
     CANOE(R.string.sport_canoe, "Canoe", Icons.Default.DirectionsBoat, SportCategory.WATER, ShareMetric.SPEED),
-    STAND_UP_PADDLE(R.string.sport_stand_up_paddle, "Stand Up Paddle", Icons.Default.Surfing, SportCategory.WATER, ShareMetric.SPEED),
-    SAIL(R.string.sport_sail, "Sail", Icons.Default.Sailing, SportCategory.WATER, ShareMetric.SPEED),
+    STAND_UP_PADDLE(R.string.sport_stand_up_paddle, "Stand Up Paddling", Icons.Default.Surfing, SportCategory.WATER, ShareMetric.SPEED),
+    SAIL(R.string.sport_sail, "Sailing", Icons.Default.Sailing, SportCategory.WATER, ShareMetric.SPEED),
     WINDSURF(R.string.sport_windsurf, "Windsurf", Icons.Default.Sailing, SportCategory.WATER, ShareMetric.SPEED),
     KITESURF(R.string.sport_kitesurf, "Kitesurf", Icons.Default.Kitesurfing, SportCategory.WATER, ShareMetric.SPEED),
     SURF(R.string.sport_surf, "Surf", Icons.Default.Surfing, SportCategory.WATER, ShareMetric.SPEED),
 
     // Winter Sports
-    SKI(R.string.sport_ski, "Ski", Icons.Default.DownhillSkiing, SportCategory.WINTER, ShareMetric.SPEED),
+    SKI(R.string.sport_ski, "Alpine Ski", Icons.Default.DownhillSkiing, SportCategory.WINTER, ShareMetric.SPEED),
     NORDIC_SKI(R.string.sport_nordic_ski, "Nordic Ski", Icons.Default.NordicWalking, SportCategory.WINTER, ShareMetric.SPEED),
     BACKCOUNTRY_SKI(R.string.sport_backcountry_ski, "Backcountry Ski", Icons.Default.DownhillSkiing, SportCategory.WINTER, ShareMetric.SPEED),
     SNOWBOARD(R.string.sport_snowboard, "Snowboard", Icons.Default.Snowboarding, SportCategory.WINTER, ShareMetric.SPEED),
-    SNOWSHOE(R.string.sport_snowshoe, "Snowshoe", Icons.Default.Snowshoeing, SportCategory.WINTER, ShareMetric.ELEVATION),
+    SNOWSHOE(R.string.sport_snowshoe, "Snowshoe", Icons.Default.Snowshoeing, SportCategory.WINTER, ShareMetric.PACE),
     ICE_SKATE(R.string.sport_ice_skate, "Ice Skate", Icons.Default.IceSkating, SportCategory.WINTER, ShareMetric.SPEED),
 
     // Other (gym, racket, ball, skate sports)
     WEIGHT_TRAINING(R.string.sport_weight_training, "Weight Training", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DURATION),
     CROSSFIT(R.string.sport_crossfit, "Crossfit", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DURATION),
-    ELLIPTICAL(R.string.sport_elliptical, "Elliptical", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DURATION),
-    STAIR_STEPPER(R.string.sport_stair_stepper, "Stair Stepper", Icons.Default.Stairs, SportCategory.OTHER, ShareMetric.DURATION),
+    ELLIPTICAL(R.string.sport_elliptical, "Elliptical", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DISTANCE),
+    STAIR_STEPPER(R.string.sport_stair_stepper, "Stair Stepper", Icons.Default.Stairs, SportCategory.OTHER, ShareMetric.DISTANCE),
+    WORKOUT(R.string.sport_workout, "Workout", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DURATION),
+    HYBRID_RACING(R.string.sport_hybrid_racing, "Hybrid Racing", Icons.Default.FitnessCenter, SportCategory.OTHER, ShareMetric.DURATION),
+    PHYSICAL_THERAPY(R.string.sport_physical_therapy, "Physical Therapy", Icons.Default.Healing, SportCategory.OTHER, ShareMetric.DURATION),
     YOGA(R.string.sport_yoga, "Yoga", Icons.Default.SelfImprovement, SportCategory.OTHER, ShareMetric.DURATION),
     PILATES(R.string.sport_pilates, "Pilates", Icons.Default.SelfImprovement, SportCategory.OTHER, ShareMetric.DURATION),
     HIIT(R.string.sport_hiit, "HIIT", Icons.Default.LocalFireDepartment, SportCategory.OTHER, ShareMetric.DURATION),
@@ -122,15 +137,20 @@ enum class SportType(
     BADMINTON(R.string.sport_badminton, "Badminton", Icons.Default.SportsTennis, SportCategory.OTHER, ShareMetric.DURATION),
     SQUASH(R.string.sport_squash, "Squash", Icons.Default.SportsTennis, SportCategory.OTHER, ShareMetric.DURATION),
     PICKLEBALL(R.string.sport_pickleball, "Pickleball", Icons.Default.SportsTennis, SportCategory.OTHER, ShareMetric.DURATION),
+    PADEL(R.string.sport_padel, "Padel", Icons.Default.SportsTennis, SportCategory.OTHER, ShareMetric.DURATION),
+    RACQUETBALL(R.string.sport_racquetball, "Racquetball", Icons.Default.SportsTennis, SportCategory.OTHER, ShareMetric.DURATION),
     SOCCER(R.string.sport_soccer, "Soccer", Icons.Default.SportsSoccer, SportCategory.OTHER, ShareMetric.DURATION),
+    BASKETBALL(R.string.sport_basketball, "Basketball", Icons.Default.SportsBasketball, SportCategory.OTHER, ShareMetric.DURATION),
+    VOLLEYBALL(R.string.sport_volleyball, "Volleyball", Icons.Default.SportsVolleyball, SportCategory.OTHER, ShareMetric.DURATION),
+    DANCE(R.string.sport_dance, "Dance", Icons.Default.SportsGymnastics, SportCategory.OTHER, ShareMetric.DURATION),
     CRICKET(R.string.sport_cricket, "Cricket", Icons.Default.SportsCricket, SportCategory.OTHER, ShareMetric.DURATION),
     GOLF(R.string.sport_golf, "Golf", Icons.Default.GolfCourse, SportCategory.OTHER, ShareMetric.DURATION),
     MARTIAL_ARTS(R.string.sport_martial_arts, "Martial Arts", Icons.Default.SportsMartialArts, SportCategory.OTHER, ShareMetric.DURATION),
     BOXING(R.string.sport_boxing, "Boxing", Icons.Default.SportsMma, SportCategory.OTHER, ShareMetric.DURATION),
     ROCK_CLIMB(R.string.sport_rock_climb, "Rock Climb", Icons.Default.Terrain, SportCategory.OTHER, ShareMetric.ELEVATION),
+    ROLLER_SKI(R.string.sport_roller_ski, "Roller Ski", Icons.Default.NordicWalking, SportCategory.OTHER, ShareMetric.SPEED),
     INLINE_SKATE(R.string.sport_inline_skate, "Inline Skate", Icons.Default.IceSkating, SportCategory.OTHER, ShareMetric.SPEED),
-    SKATEBOARD(R.string.sport_skateboard, "Skateboard", Icons.Default.Skateboarding, SportCategory.OTHER, ShareMetric.SPEED),
-    HANDCYCLE(R.string.sport_handcycle, "Handcycle", Icons.Default.DirectionsBike, SportCategory.OTHER, ShareMetric.SPEED);
+    SKATEBOARD(R.string.sport_skateboard, "Skateboard", Icons.Default.Skateboarding, SportCategory.OTHER, ShareMetric.SPEED);
 
     companion object {
         fun fromString(value: String?): SportType =

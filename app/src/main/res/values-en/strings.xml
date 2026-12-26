@@ -347,6 +347,7 @@
     <string name="km">Km</string>
     <string name="pace">Pace</string>
     <string name="stat_pace_100m">Pace /100m</string>
+    <string name="stat_pace_500m">Pace /500m</string>
     <string name="elev">Elev</string>
 
     <!-- Navigation additional -->
@@ -453,6 +454,7 @@
     <string name="share_stat_duration">Duration</string>
     <string name="share_stat_moving_time">Moving Time</string>
     <string name="share_stat_pace_100m">Pace /100m</string>
+    <string name="share_stat_pace_500m">Pace /500m</string>
     <string name="share_stat_speed">Speed</string>
 
     <!-- Share card template picker -->
@@ -477,12 +479,14 @@
     <string name="sport_mountain_bike_ride">Mountain Bike Ride</string>
     <string name="sport_gravel_ride">Gravel Ride</string>
     <string name="sport_e_bike_ride">E-Bike Ride</string>
+    <string name="sport_e_mountain_bike_ride">E-Mountain Bike Ride</string>
     <string name="sport_swim">Swim</string>
-    <string name="sport_row">Row</string>
+    <string name="sport_row">Rowing</string>
+    <string name="sport_virtual_row">Virtual Row</string>
     <string name="sport_kayak">Kayak</string>
-    <string name="sport_sail">Sail</string>
+    <string name="sport_sail">Sailing</string>
     <string name="sport_surf">Surf</string>
-    <string name="sport_ski">Ski</string>
+    <string name="sport_ski">Alpine Ski</string>
     <string name="sport_snowboard">Snowboard</string>
     <string name="sport_snowshoe">Snowshoe</string>
     <string name="sport_ice_skate">Ice Skate</string>
@@ -491,11 +495,14 @@
     <string name="sport_hiit">HIIT</string>
     <string name="sport_tennis">Tennis</string>
     <string name="sport_soccer">Soccer</string>
+    <string name="sport_basketball">Basketball</string>
+    <string name="sport_volleyball">Volleyball</string>
+    <string name="sport_dance">Dance</string>
     <string name="sport_golf">Golf</string>
     <string name="sport_martial_arts">Martial Arts</string>
     <string name="sport_virtual_run">Virtual Run</string>
     <string name="sport_virtual_ride">Virtual Ride</string>
-    <string name="sport_stand_up_paddle">Stand Up Paddle</string>
+    <string name="sport_stand_up_paddle">Stand Up Paddling</string>
     <string name="sport_canoe">Canoe</string>
     <string name="sport_windsurf">Windsurf</string>
     <string name="sport_kitesurf">Kitesurf</string>
@@ -506,15 +513,22 @@
     <string name="sport_rock_climb">Rock Climb</string>
     <string name="sport_crossfit">Crossfit</string>
     <string name="sport_elliptical">Elliptical</string>
+    <string name="sport_workout">Workout</string>
+    <string name="sport_hybrid_racing">Hybrid Racing</string>
+    <string name="sport_physical_therapy">Physical Therapy</string>
     <string name="sport_stair_stepper">Stair Stepper</string>
     <string name="sport_pilates">Pilates</string>
     <string name="sport_badminton">Badminton</string>
     <string name="sport_table_tennis">Table Tennis</string>
     <string name="sport_squash">Squash</string>
     <string name="sport_pickleball">Pickleball</string>
+    <string name="sport_padel">Padel</string>
+    <string name="sport_racquetball">Racquetball</string>
     <string name="sport_boxing">Boxing</string>
     <string name="sport_cricket">Cricket</string>
     <string name="sport_handcycle">Handcycle</string>
+    <string name="sport_roller_ski">Roller Ski</string>
+    <string name="sport_velomobile">Velomobile</string>
     <string name="sport_unspecified">Unspecified</string>
     <string name="sport_category_foot">Foot Sports</string>
     <string name="sport_category_cycle">Cycle Sports</string>

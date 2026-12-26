@@ -155,6 +155,9 @@ object ShareCardGenerator {
     private fun formatSwimPace(a: ActivityEntity): String =
         SportMetrics.formatPacePer100m(a.distanceMeters, a.movingTimeMs)
 
+    private fun formatRowPace(a: ActivityEntity): String =
+        SportMetrics.formatPacePer500m(a.distanceMeters, a.movingTimeMs)
+
     private fun formatSpeed(a: ActivityEntity): String =
         SportMetrics.formatSpeedKmh(a.avgSpeedKmh, a.distanceMeters, a.movingTimeMs)
 
@@ -163,8 +166,10 @@ object ShareCardGenerator {
         when (sportMetric(a)) {
             ShareMetric.PACE -> ctx.getString(R.string.share_stat_pace) to formatPace(a)
             ShareMetric.SWIM_PACE -> ctx.getString(R.string.share_stat_pace_100m) to formatSwimPace(a)
+            ShareMetric.ROW_PACE -> ctx.getString(R.string.share_stat_pace_500m) to formatRowPace(a)
             ShareMetric.SPEED -> ctx.getString(R.string.share_stat_speed) to formatSpeed(a)
             ShareMetric.ELEVATION -> ctx.getString(R.string.share_stat_elev_gain) to "\u2191 ${formatElevGain(a)}"
+            ShareMetric.DISTANCE -> ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0)
             ShareMetric.DURATION -> ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
         }
 
@@ -187,6 +192,12 @@ object ShareCardGenerator {
         if (sportMetric(a) == ShareMetric.DURATION) {
             return listOf(
                 ctx.getString(R.string.share_stat_duration) to formatDuration(a.elapsedTimeMs),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
+        }
+        if (sportMetric(a) == ShareMetric.DISTANCE) {
+            return listOf(
+                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
                 ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
             )
         }
@@ -247,7 +258,10 @@ object ShareCardGenerator {
         SportType.ROCK_CLIMB to "m14 6-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z",
         SportType.STAIR_STEPPER to "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 5h-2.42v3.33H13v3.33h-2.58V18H6v-2h2.42v-3.33H11V9.33h2.58V6H18v2z",
         SportType.BOXING to "M7 20c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-3H7v3zM18 7c-.55 0-1 .45-1 1V5c0-1.1-.9-2-2-2H7c-1.1 0-2 .9-2 2v5.8c0 .13.01.26.04.39l.8 4c.09.47.5.8.98.8h10.36c.45 0 .89-.36.98-.8l.8-4c.03-.13.04-.26.04-.39V8c0-.55-.45-1-1-1zm-3 3H7V7h8v3z",
-        SportType.CRICKET to "M15.05 12.81 6.56 4.32a.996.996 0 0 0-1.41 0L2.32 7.15a.996.996 0 0 0 0 1.41l8.49 8.49c.39.39 1.02.39 1.41 0l2.83-2.83a.996.996 0 0 0 0-1.41zm-.709 4.946 1.414-1.414 4.243 4.243-1.414 1.414z"
+        SportType.CRICKET to "M15.05 12.81 6.56 4.32a.996.996 0 0 0-1.41 0L2.32 7.15a.996.996 0 0 0 0 1.41l8.49 8.49c.39.39 1.02.39 1.41 0l2.83-2.83a.996.996 0 0 0 0-1.41zm-.709 4.946 1.414-1.414 4.243 4.243-1.414 1.414z",
+        // Jenis tambahan (gelombang 3, daftar Strava lengkap).
+        SportType.BASKETBALL to "M17.09 11h4.86a9.951 9.951 0 0 0-1.54-4.4 5.987 5.987 0 0 0-3.32 4.4zM6.91 11a5.987 5.987 0 0 0-3.32-4.4A9.951 9.951 0 0 0 2.05 11h4.86zm8.16 0a7.994 7.994 0 0 1 4.06-6A9.969 9.969 0 0 0 13 2.05V11h2.07zm-6.14 0H11V2.05A9.943 9.943 0 0 0 4.87 5a7.994 7.994 0 0 1 4.06 6zm6.14 2H13v8.95A9.943 9.943 0 0 0 19.13 19a7.994 7.994 0 0 1-4.06-6zM3.59 17.4A6.029 6.029 0 0 0 6.91 13H2.05c.16 1.61.71 3.11 1.54 4.4zm13.5-4.4a5.987 5.987 0 0 0 3.32 4.4 9.951 9.951 0 0 0 1.54-4.4h-4.86zm-8.16 0a7.994 7.994 0 0 1-4.06 6A9.969 9.969 0 0 0 11 21.95V13H8.93z",
+        SportType.VOLLEYBALL to "M6 4.01C3.58 5.84 2 8.73 2 12c0 1.46.32 2.85.89 4.11L6 14.31V4.01zm5 7.41V2.05c-1.06.11-2.07.38-3 .79v10.32l3-1.74zm1 1.73-8.11 4.68c.61.84 1.34 1.59 2.18 2.2L15 14.89l-3-1.74zm1-5.19v3.46l8.11 4.68c.42-.93.7-1.93.82-2.98L13 7.96zM8.07 21.2c1.21.51 2.53.8 3.93.8 3.34 0 6.29-1.65 8.11-4.16L17 16.04 8.07 21.2zm13.85-10.39c-.55-4.63-4.26-8.3-8.92-8.76v3.6l8.92 5.16z"
     )
 
     /** Jenis olahraga yang memakai glyph yang sama dengan jenis lain. */
@@ -264,7 +278,17 @@ object ShareCardGenerator {
         SportType.TABLE_TENNIS to SportType.TENNIS,
         SportType.SQUASH to SportType.TENNIS,
         SportType.PICKLEBALL to SportType.TENNIS,
-        SportType.HANDCYCLE to SportType.RIDE
+        SportType.HANDCYCLE to SportType.RIDE,
+        SportType.E_MOUNTAIN_BIKE_RIDE to SportType.E_BIKE_RIDE,
+        SportType.VELOMOBILE to SportType.RIDE,
+        SportType.VIRTUAL_ROW to SportType.ROW,
+        SportType.ROLLER_SKI to SportType.NORDIC_SKI,
+        SportType.DANCE to SportType.YOGA,
+        SportType.PADEL to SportType.TENNIS,
+        SportType.RACQUETBALL to SportType.TENNIS,
+        SportType.PHYSICAL_THERAPY to SportType.WEIGHT_TRAINING,
+        SportType.WORKOUT to SportType.WEIGHT_TRAINING,
+        SportType.HYBRID_RACING to SportType.WEIGHT_TRAINING
     )
 
     /**
@@ -426,6 +450,9 @@ object ShareCardGenerator {
 
         if (sportMetric(a) == ShareMetric.DURATION) {
             block(ctx.getString(R.string.share_stat_time), dur, CARD_H * 0.235f, CARD_H * 0.295f)
+            block(ctx.getString(R.string.share_stat_moving_time), formatDuration(a.movingTimeMs), CARD_H * 0.375f, CARD_H * 0.435f)
+        } else if (sportMetric(a) == ShareMetric.DISTANCE) {
+            block(ctx.getString(R.string.share_stat_distance), dist, CARD_H * 0.235f, CARD_H * 0.295f)
             block(ctx.getString(R.string.share_stat_moving_time), formatDuration(a.movingTimeMs), CARD_H * 0.375f, CARD_H * 0.435f)
         } else {
             block(ctx.getString(R.string.share_stat_distance), dist, CARD_H * 0.235f, CARD_H * 0.295f)
@@ -627,6 +654,11 @@ object ShareCardGenerator {
                 ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
                 ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
             )
+        } else if (sportMetric(a) == ShareMetric.DISTANCE) {
+            listOf(
+                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
         } else {
             listOf(
                 ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
@@ -714,6 +746,11 @@ object ShareCardGenerator {
                 ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),
                 ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
             )
+        } else if (sportMetric(a) == ShareMetric.DISTANCE) {
+            listOf(
+                ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
+                ctx.getString(R.string.share_stat_moving_time) to formatDuration(a.movingTimeMs)
+            )
         } else {
             listOf(
                 ctx.getString(R.string.share_stat_distance) to "%.2f km".format(a.distanceMeters / 1000.0),
@@ -758,7 +795,7 @@ object ShareCardGenerator {
 
         // Six stats — label/value pairs, same typography as the other cards
         // (no arrows — Strava's subscriber card shows bare numbers).
-        val rows: List<List<Pair<String, String>>> = if (sportMetric(a) == ShareMetric.DURATION) {
+        val rows: List<List<Pair<String, String>>> = if (sportMetric(a) == ShareMetric.DURATION || sportMetric(a) == ShareMetric.DISTANCE) {
             listOf(
                 listOf(
                     ctx.getString(R.string.share_stat_time) to formatDuration(a.elapsedTimeMs),

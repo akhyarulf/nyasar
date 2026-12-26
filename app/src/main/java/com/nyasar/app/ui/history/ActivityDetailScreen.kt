@@ -803,6 +803,12 @@ private fun ActivityDetailContent(
                                     SportMetrics.formatPacePer100m(activity.distanceMeters, activity.movingTimeMs)
                                 )
                             )
+                            ShareMetric.ROW_PACE -> add(
+                                InlineStat(
+                                    stringResource(R.string.stat_pace_500m),
+                                    SportMetrics.formatPacePer500m(activity.distanceMeters, activity.movingTimeMs)
+                                )
+                            )
                             else -> {}
                         }
                         add(
@@ -819,7 +825,7 @@ private fun ActivityDetailContent(
                         )
                         // Tanpa tempo (SPEED/ELEVATION): sel ketiga = waktu total
                         // supaya baris tetap tiga sel, tanpa sel kosong.
-                        if (primaryMetric != ShareMetric.PACE && primaryMetric != ShareMetric.SWIM_PACE) {
+                        if (primaryMetric != ShareMetric.PACE && primaryMetric != ShareMetric.SWIM_PACE && primaryMetric != ShareMetric.ROW_PACE) {
                             add(
                                 InlineStat(
                                     stringResource(R.string.stat_total_time),

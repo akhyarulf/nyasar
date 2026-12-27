@@ -1,6 +1,5 @@
 package com.nyasar.app
 
-import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -18,8 +17,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import com.nyasar.app.AppLinks
 import com.nyasar.app.ui.theme.NyasarMotion
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -208,58 +205,12 @@ class MainActivity : AppCompatActivity() {
             }
 
             NyasarTheme(themeMode = settings?.themeMode) {
-                val locationPermission = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission()
-                ) { /* result observed by screens via LocationRepository.hasLocationPermission() */ }
-
-                // First-launch location onboarding: explain WHY location is
-                // needed BEFORE the system permission popup (previously the
-                // FINE_LOCATION dialog popped with zero context on very first
-                // launch). Shown exactly once — the flag persists in DataStore
-                // via SettingsRepository and every dialog exit path sets it.
-                // "Nanti Saja" skips the request entirely; permission stays
-                // requestable later from wherever it is actually checked
-                // (LocationRepository.hasLocationPermission consumers), just
-                // without this explainer again.
-                //
-                // POST_NOTIFICATIONS is deliberately NOT requested here
-                // anymore: it has its own first-time-relevant-moment explainer
-                // on the Recording screen (notifications only ever matter when
-                // a recording session runs — see RecordingScreen), so the
-                // location decision and the notification decision stay fully
-                // independent.
-                var showLocationOnboarding by remember { mutableStateOf(false) }
-                LaunchedEffect(settings) {
-                    val s = settings ?: return@LaunchedEffect
-                    if (!s.locationOnboardingShown) showLocationOnboarding = true
-                }
-                val settingsSnapshot = settings
-                if (showLocationOnboarding && settingsSnapshot != null &&
-                    !settingsSnapshot.locationOnboardingShown
-                ) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            showLocationOnboarding = false
-                            lifecycleScope.launch { settingsRepository.setLocationOnboardingShown() }
-                        },
-                        title = { Text(stringResource(R.string.onboarding_title)) },
-                        text = { Text(stringResource(R.string.onboarding_body)) },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                showLocationOnboarding = false
-                                lifecycleScope.launch { settingsRepository.setLocationOnboardingShown() }
-                                locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                            }) { Text(stringResource(R.string.onboarding_allow)) }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = {
-                                showLocationOnboarding = false
-                                lifecycleScope.launch { settingsRepository.setLocationOnboardingShown() }
-                            }) { Text(stringResource(R.string.onboarding_skip)) }
-                        }
-                    )
-                }
-
+                // Izin lokasi TIDAK diminta saat app pertama dibuka (pola
+                // Strava: minta saat fiturnya dipakai). Tiap fitur yang butuh
+                // posisi meminta izinnya sendiri saat pengguna menekannya:
+                // tombol rekam (RecordingScreen), "Dekat saya" di Jelajah,
+                // serta tombol lokasi di peta Home/Route Preview/Gambar Rute/
+                // Unduh Area Offline.
                 val navController = rememberNavController()
                 NyasarNavHost(
                     navController = navController,

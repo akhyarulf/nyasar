@@ -1,5 +1,8 @@
 package com.nyasar.app.ui.drawroute
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -78,6 +81,22 @@ fun DrawRouteScreen(
     val scope = rememberCoroutineScope()
     val locationRepository = remember { LocationRepository(context) }
     var mapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    // Izin lokasi diminta just-in-time saat tombol lokasi ditekan (pola
+    // Strava) — tidak ada dialog izin saat app pertama dibuka.
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            scope.launch {
+                val fix = locationRepository.observeLocation().first()
+                mapInstance?.animateCamera(
+                    org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                        org.maplibre.android.geometry.LatLng(fix.lat, fix.lon), 14.0
+                    )
+                )
+            }
+        }
+    }
     var showFinishSheet by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     var showBasemapSheet by remember { mutableStateOf(false) }
@@ -256,14 +275,17 @@ fun DrawRouteScreen(
                 showCrosshair = true
             }
             MapControlButton(icon = Icons.Outlined.MyLocation, contentDescription = stringResource(R.string.go_to_location_cd)) {
-                scope.launch {
-                    if (!locationRepository.hasLocationPermission()) return@launch
-                    val fix = locationRepository.observeLocation().first()
-                    mapInstance?.animateCamera(
-                        org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
-                            org.maplibre.android.geometry.LatLng(fix.lat, fix.lon), 14.0
+                if (!locationRepository.hasLocationPermission()) {
+                    locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                } else {
+                    scope.launch {
+                        val fix = locationRepository.observeLocation().first()
+                        mapInstance?.animateCamera(
+                            org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(
+                                org.maplibre.android.geometry.LatLng(fix.lat, fix.lon), 14.0
+                            )
                         )
-                    )
+                    }
                 }
             }
         }

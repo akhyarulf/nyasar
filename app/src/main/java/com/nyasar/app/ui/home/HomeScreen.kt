@@ -1,5 +1,6 @@
 package com.nyasar.app.ui.home
 
+import android.Manifest
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -190,14 +191,22 @@ fun HomeScreen(
         }
     }
 
-    // Permission was already requested app-wide in MainActivity; this just
-    // starts the GPS stream once it's actually granted (works whether the
-    // grant happened before this screen composed or arrives moments later).
+    // Starts the GPS stream once permission is actually granted. Izin sendiri
+    // diminta just-in-time saat tombol lokasi ditekan (pola Strava) — tidak
+    // ada dialog izin saat app pertama dibuka.
     LaunchedEffect(Unit) {
         viewModel.startLocationUpdatesIfPermitted()
     }
 
     val hasLocationPermission = viewModel.hasLocationPermission()
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.startLocationUpdatesIfPermitted()
+            viewModel.centerOnLocation()
+        }
+    }
 
     // PART 4: apply an incoming "focus this area" request once. Uses the
     // exact same MapLibre call NyasarMapView's own initial-focus effect
@@ -559,7 +568,13 @@ fun HomeScreen(
                 icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
                 contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
                 tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                onClick = { viewModel.centerOnLocation() }
+                onClick = {
+                    if (viewModel.hasLocationPermission()) {
+                        viewModel.centerOnLocation()
+                    } else {
+                        locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                }
             )
             RoundIconButton(
                 icon = Icons.Outlined.Edit,

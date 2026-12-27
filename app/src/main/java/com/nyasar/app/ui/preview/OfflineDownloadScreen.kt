@@ -1,5 +1,8 @@
 package com.nyasar.app.ui.preview
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.nyasar.app.ui.theme.LocalFeedCanvas
 import com.nyasar.app.ui.theme.LocalFeedCard
 import com.nyasar.app.ui.theme.NyasarRadius
@@ -62,10 +65,24 @@ fun OfflineDownloadScreen(
     val context = LocalContext.current
     val locationRepository = remember { LocationRepository(context) }
     val scope = rememberCoroutineScope()
-
     var mapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapWidthPx by remember { mutableStateOf(0) }
     var mapHeightPx by remember { mutableStateOf(0) }
+
+    // Izin lokasi diminta just-in-time saat tombol "Di sekitar saya"
+    // ditekan (pola Strava) — tidak ada dialog izin saat app pertama dibuka.
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            scope.launch {
+                val fix = locationRepository.observeLocation().first()
+                mapInstance?.animateCamera(
+                    CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lon), 13.0)
+                )
+            }
+        }
+    }
 
     // Recomputes the picker box's geographic bounds from whatever screen
     // rect the frame occupies, using the map's current projection. Wired to
@@ -149,12 +166,15 @@ fun OfflineDownloadScreen(
                     if (isFreeArea) {
                         FilledIconButton(
                             onClick = {
-                                scope.launch {
-                                    if (!locationRepository.hasLocationPermission()) return@launch
-                                    val fix = locationRepository.observeLocation().first()
-                                    mapInstance?.animateCamera(
-                                        CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lon), 13.0)
-                                    )
+                                if (!locationRepository.hasLocationPermission()) {
+                                    locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                } else {
+                                    scope.launch {
+                                        val fix = locationRepository.observeLocation().first()
+                                        mapInstance?.animateCamera(
+                                            CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lon), 13.0)
+                                        )
+                                    }
                                 }
                             },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)

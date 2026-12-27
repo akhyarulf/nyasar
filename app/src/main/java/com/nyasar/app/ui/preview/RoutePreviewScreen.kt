@@ -1,5 +1,8 @@
 package com.nyasar.app.ui.preview
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -139,6 +142,17 @@ fun RoutePreviewScreen(
 
     // Start location updates once permission is granted
     LaunchedEffect(Unit) { viewModel.startLocationUpdatesIfPermitted() }
+
+    // Izin lokasi diminta just-in-time saat tombol lokasi ditekan (pola
+    // Strava) — tidak ada dialog izin saat app pertama dibuka.
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.startLocationUpdatesIfPermitted()
+            viewModel.centerOnLocation()
+        }
+    }
 
     var selectedWaypoint by remember { mutableStateOf<GpxWaypoint?>(null) }
     var selectedDbWaypoint by remember { mutableStateOf<WaypointEntity?>(null) }
@@ -865,7 +879,13 @@ fun RoutePreviewScreen(
                     icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
                     contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
                     tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    onClick = { viewModel.centerOnLocation() }
+                    onClick = {
+                        if (viewModel.hasLocationPermission()) {
+                            viewModel.centerOnLocation()
+                        } else {
+                            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
+                    }
                 )
             }
 

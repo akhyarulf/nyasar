@@ -1,7 +1,6 @@
 package com.nyasar.app.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,7 +53,7 @@ fun RouteReplayStats(
                 targetValue = 1f,
                 animationSpec = tween(
                     durationMillis = durationMs.toInt(),
-                    easing = FastOutSlowInEasing
+                    easing = androidx.compose.animation.core.Easing { flyoverEasing(it) }
                 )
             )
         }

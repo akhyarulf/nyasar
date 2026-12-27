@@ -2180,6 +2180,76 @@ fun adaptiveFlyoverZoom(points: List<TrackPoint>): Double {
  * dengan zoom dijaga agar sekitar 1–2 km rute tetap terlihat. Setelah selesai,
  * garis utuh dan penanda mulai/finis ditampilkan lagi.
  */
+/**
+ * Kurva progres Flyover: melambat lembut di awal dan akhir, cepat di tengah
+ * (smoothstep). Dipakai bersama oleh garis, kamera, dan chip angka supaya
+ * ketiganya selalu sinkron. Ganti dari FastOutSlowIn yang terlalu lambat
+ * di ujung untuk rute panjang.
+ */
+fun flyoverEasing(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
+
+/** Jarak kumulatif tiap titik (radian busur, equirectangular) untuk animasi. */
+private fun cumulativeTrackDistance(points: List<TrackPoint>): DoubleArray {
+    val cum = DoubleArray(points.size)
+    for (i in 1 until points.size) {
+        val a = points[i - 1]
+        val b = points[i]
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+        cum[i] = cum[i - 1] + kotlin.math.sqrt(dLat * dLat + dLon * dLon)
+    }
+    return cum
+}
+
+/**
+ * Titik (lat, lon, arah°) di jarak [target] sepanjang rute. [cum] harus dari
+ * [cumulativeTrackDistance]. Dipakai kamera Flyover agar posisi dan arah
+ * pandang dihitung pada titik mana pun, bukan hanya di titik GPS.
+ */
+private fun pointAlongTrack(
+    points: List<TrackPoint>,
+    cum: DoubleArray,
+    target: Double
+): Triple<Double, Double, Double> {
+    if (target <= 0.0) {
+        val a = points[0]
+        val b = points[1]
+        val dLat = Math.toRadians(b.lat - a.lat)
+        val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+        return Triple(a.lat, a.lon, (Math.toDegrees(Math.atan2(dLon, dLat)) + 360.0) % 360.0)
+    }
+    var lo = 0
+    var hi = points.size - 1
+    while (lo < hi - 1) {
+        val mid = (lo + hi) / 2
+        if (cum[mid] <= target) lo = mid else hi = mid
+    }
+    val seg = (cum[hi] - cum[lo]).coerceAtLeast(1e-15)
+    val f = ((target - cum[lo]) / seg).coerceIn(0.0, 1.0)
+    val a = points[lo]
+    val b = points[hi]
+    val lat = a.lat + (b.lat - a.lat) * f
+    val lon = a.lon + (b.lon - a.lon) * f
+    val dLat = Math.toRadians(b.lat - a.lat)
+    val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
+    val bearing = (Math.toDegrees(Math.atan2(dLon, dLat)) + 360.0) % 360.0
+    return Triple(lat, lon, bearing)
+}
+
+private fun bearingBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2.0))
+    return (Math.toDegrees(Math.atan2(dLon, dLat)) + 360.0) % 360.0
+}
+
+private fun lerpAngle(from: Double, to: Double, f: Double): Double {
+    val delta = ((to - from + 540.0) % 360.0) - 180.0
+    return (from + delta * f + 360.0) % 360.0
+}
+
 private suspend fun animateTrackReplay(
     map: MapLibreMap,
     style: org.maplibre.android.maps.Style,
@@ -2203,18 +2273,71 @@ private suspend fun animateTrackReplay(
         startLayer?.setProperties(PropertyFactory.visibility("none"))
         endLayer?.setProperties(PropertyFactory.visibility("none"))
     }
+
+    // --- Kamera Flyover yang halus (gaya video 3D Strava) ---
+    // Arah pandang diambil dari titik 60 m di depan ujung garis, bukan dari
+    // segmen GPS terakhir, lalu dihaluskan. Posisi target juga dihaluskan.
+    // 1,1 detik pertama kamera bergerak mulus dari posisi kamera sebelumnya
+    // (tilt, zoom, arah) ke posisi mengikuti rute, jadi tidak ada lompatan.
+    val cum = cumulativeTrackDistance(points)
+    val total = cum.last()
+    val leadUnits = 60.0 / 6371000.0
+    val base = map.cameraPosition
+    val introMs = 1100.0
+    var smLat = base.target?.latitude ?: points[0].lat
+    var smLon = base.target?.longitude ?: points[0].lon
+    var smBearing = base.bearing
+    var lastNs = 0L
+    var startNs = 0L
+
     try {
         growLine(
             points = points,
             source = source,
             head = headSource,
             durationMs = adaptiveFlyoverDurationMs(track),
-            onFrame = { _, lat, lon, bearingDeg ->
+            onFrame = { progress, lat, lon ->
+                val now = System.nanoTime()
+                if (startNs == 0L) {
+                    startNs = now
+                    lastNs = now
+                }
+                val dt = ((now - lastNs) / 1e9).coerceIn(0.0, 0.1)
+                lastNs = now
+
+                val headDist = total * progress
+                val aheadDist = (headDist + leadUnits).coerceAtMost(total)
+                val ahead = pointAlongTrack(points, cum, aheadDist)
+                val rawBearing = if (aheadDist - headDist > leadUnits * 0.15) {
+                    bearingBetween(lat, lon, ahead.first, ahead.second)
+                } else {
+                    // Di ujung rute: pakai arah segmen terakhir agar tidak
+                    // berbalik arah.
+                    pointAlongTrack(points, cum, headDist).third
+                }
+                val kb = 1.0 - Math.exp(-dt / 0.40)
+                val delta = ((rawBearing - smBearing + 540.0) % 360.0) - 180.0
+                smBearing += delta * kb
+                val kt = 1.0 - Math.exp(-dt / 0.22)
+                // Target sedikit di depan ujung garis supaya ujung garis
+                // berada di bagian bawah layar, seperti kamera Strava.
+                val focusDist = (headDist + leadUnits * 0.45).coerceAtMost(total)
+                val focus = pointAlongTrack(points, cum, focusDist)
+                smLat += (focus.first - smLat) * kt
+                smLon += (focus.second - smLon) * kt
+
+                val intro = ((now - startNs) / 1e6 / introMs).coerceIn(0.0, 1.0)
+                val introEased = intro * intro * (3.0 - 2.0 * intro)
+                val targetLat = (base.target?.latitude ?: smLat) + (smLat - (base.target?.latitude ?: smLat)) * introEased
+                val targetLon = (base.target?.longitude ?: smLon) + (smLon - (base.target?.longitude ?: smLon)) * introEased
+                val bearing = lerpAngle(base.bearing, smBearing, introEased)
+                val zoom = base.zoom + (flyoverZoom - base.zoom) * introEased
+                val tilt = base.tilt + (MAP_3D_TILT_DEG - base.tilt) * introEased
                 val position = org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(LatLng(lat, lon))
-                    .zoom(flyoverZoom)
-                    .tilt(MAP_3D_TILT_DEG)
-                    .bearing(bearingDeg)
+                    .target(LatLng(targetLat, targetLon))
+                    .zoom(zoom)
+                    .tilt(tilt)
+                    .bearing(bearing)
                     .build()
                 map.moveCamera(
                     org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(position)
@@ -2234,39 +2357,41 @@ private suspend fun animateTrackReplay(
 /**
  * Inti animasi: tulis potongan garis yang makin panjang ke [source] dan
  * pindahkan titik di ujungnya ([head]) sampai penuh ([durationMs]).
- * [onFrame] dipanggil tiap pembaruan dengan (progress, lat, lon, arah°) di
- * ujung garis — dipakai Flyover untuk menggerakkan kamera.
+ * [onFrame] dipanggil tiap frame dengan (progress, lat, lon) di ujung garis
+ * — dipakai Flyover untuk menggerakkan kamera. Garis sendiri diperbarui
+ * ~30 kali per detik agar ringan.
  */
 private suspend fun growLine(
     points: List<TrackPoint>,
     source: GeoJsonSource,
     head: GeoJsonSource?,
     durationMs: Long = 1500L,
-    onFrame: ((Float, Double, Double, Double) -> Unit)? = null
+    onFrame: ((Float, Double, Double) -> Unit)? = null
 ) {
     // Panjang kumulatif (meter, equirectangular cukup untuk animasi).
-    val cum = DoubleArray(points.size)
-    for (i in 1 until points.size) {
-        val a = points[i - 1]
-        val b = points[i]
-        val dLat = Math.toRadians(b.lat - a.lat)
-        val dLon = Math.toRadians(b.lon - a.lon) * Math.cos(Math.toRadians((a.lat + b.lat) / 2.0))
-        cum[i] = cum[i - 1] + kotlin.math.sqrt(dLat * dLat + dLon * dLon)
-    }
+    val cum = cumulativeTrackDistance(points)
     val total = cum.last()
     if (total <= 0.0) return
 
-    val easing = androidx.compose.animation.core.FastOutSlowInEasing
     var lastUpdateNs = 0L
     val startNs = withFrameNanos { it }
     while (true) {
         val nowNs = withFrameNanos { it }
         val t = ((nowNs - startNs) / 1_000_000L).coerceAtMost(durationMs).toFloat() / durationMs
-        val progress = easing.transform(t.coerceIn(0f, 1f))
+        val progress = flyoverEasing(t.coerceIn(0f, 1f))
+        val target = total * progress
+
+        // Posisi ujung garis kontinu (dipakai kamera tiap frame).
+        val frameCallback = onFrame
+        if (frameCallback != null) {
+            val headDist = target
+            val headPoint = pointAlongTrack(points, cum, headDist)
+            runCatching { frameCallback(progress, headPoint.first, headPoint.second) }
+        }
+
         // ~30 pembaruan per detik cukup halus dan jauh lebih ringan.
         if (nowNs - lastUpdateNs >= 30_000_000L || t >= 1f) {
             lastUpdateNs = nowNs
-            val target = total * progress
             val partial = ArrayList<Point>(points.size)
             for (i in points.indices) {
                 if (cum[i] <= target) {
@@ -2283,20 +2408,6 @@ private suspend fun growLine(
             runCatching {
                 if (partial.size >= 2) source.setGeoJson(LineString.fromLngLats(partial))
                 if (partial.isNotEmpty()) head?.setGeoJson(Feature.fromGeometry(partial.last()))
-            }
-            val frameCallback = onFrame
-            if (frameCallback != null && partial.isNotEmpty()) {
-                val lastP = partial.last()
-                val prevP = if (partial.size >= 2) partial[partial.size - 2] else lastP
-                val lastLat = lastP.latitude()
-                val lastLon = lastP.longitude()
-                val prevLat = prevP.latitude()
-                val prevLon = prevP.longitude()
-                val bDLat = Math.toRadians(lastLat - prevLat)
-                val bDLon = Math.toRadians(lastLon - prevLon) *
-                    Math.cos(Math.toRadians((lastLat + prevLat) / 2.0))
-                val bearingDeg = (Math.toDegrees(Math.atan2(bDLon, bDLat)) + 360.0) % 360.0
-                runCatching { frameCallback(progress, lastLat, lastLon, bearingDeg) }
             }
         }
         if (t >= 1f) break

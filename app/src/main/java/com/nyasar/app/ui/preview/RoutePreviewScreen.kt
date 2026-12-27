@@ -185,8 +185,15 @@ fun RoutePreviewScreen(
     // ---------------------------------------------------------------------------
     var mapExpanded by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
-    // Tombol putar di peta: memutar ulang animasi garis rute.
-    var replayNonce by remember { mutableStateOf(0) }
+    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
+    // geser progres, Re-Center, dan overlay statistik.
+    val flyover = remember { com.nyasar.app.ui.components.FlyoverController() }
+    // Tombol putar di peta ringkas membuka peta penuh lalu memulai Flyover.
+    var pendingPlay by remember { mutableStateOf(false) }
+    // Peta penuh ditutup -> Flyover berhenti.
+    LaunchedEffect(mapExpanded) {
+        if (!mapExpanded) flyover.stop()
+    }
     // Mode 3D: kamera miring + bangunan 3D.
     var is3D by remember { mutableStateOf(false) }
     // Two live MapView instances (collapsed + full-screen overlay): each
@@ -409,7 +416,6 @@ fun RoutePreviewScreen(
                 // complete for the active basemap's style, gray = downloading.
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
-                replayKey = replayNonce,
                 track = state.track,
                 // This screen always shows the PLANNED route — keep the app
                 // blue. The full-load heuristic without an actualTrack reads
@@ -495,11 +501,11 @@ fun RoutePreviewScreen(
                 )
             }
 
-            // Tombol putar — animasi garis rute dengan kamera miring 3D.
+            // Tombol putar — buka Flyover layar penuh ala Strava.
             com.nyasar.app.ui.components.RouteMapReplayButton(
                 onClick = {
-                    replayNonce++
-                    is3D = com.nyasar.app.ui.components.tiltMap3D(collapsedMapInstance)
+                    pendingPlay = true
+                    mapExpanded = true
                 },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -788,7 +794,8 @@ fun RoutePreviewScreen(
                 myRoutes = myRouteLines,
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
-                replayKey = replayNonce,
+                replayKey = flyover.replayKey,
+                flyover = flyover,
                 track = state.track,
                 // Start/finish dots (the static browse preview has them, this
                 // live map didn't — so the blue line had no direction).
@@ -808,6 +815,11 @@ fun RoutePreviewScreen(
                     // full-screen opens where the user was looking.
                     fullscreenStartCamera?.let { keep ->
                         map.moveCamera(CameraUpdateFactory.newCameraPosition(keep))
+                    }
+                    if (pendingPlay) {
+                        pendingPlay = false
+                        is3D = true
+                        flyover.start()
                     }
                 },
                 onBearingChanged = { mapBearing = it },
@@ -857,70 +869,82 @@ fun RoutePreviewScreen(
             // --- Same right-side control set as the collapsed map, minus the
             // --- expand launcher (already full-screen). Controls lift above
             // --- the floating elevation card so nothing hides behind it.
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .offset(y = -(elevationCardHeightDp + 12.dp)),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                com.nyasar.app.ui.components.Map3DButton(
-                    active = is3D,
-                    onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(fullscreenMapInstance) }
-                )
-                RoundIconButton(icon = Icons.Outlined.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
-                    showBasemapSheet = true
+            if (!flyover.active) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp)
+                        .offset(y = -(elevationCardHeightDp + 12.dp)),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    com.nyasar.app.ui.components.Map3DButton(
+                        active = is3D,
+                        onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(fullscreenMapInstance) }
+                    )
+                    RoundIconButton(icon = Icons.Outlined.Layers, contentDescription = stringResource(R.string.map_layer_cd)) {
+                        showBasemapSheet = true
+                    }
+                    RoundIconButton(icon = Icons.Outlined.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
+                        showCrosshair = true
+                    }
+                    RoundIconButton(
+                        icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
+                        contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
+                        tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        onClick = {
+                            if (viewModel.hasLocationPermission()) {
+                                viewModel.centerOnLocation()
+                            } else {
+                                locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                            }
+                        }
+                    )
                 }
-                RoundIconButton(icon = Icons.Outlined.Place, contentDescription = stringResource(R.string.add_waypoint_cd)) {
-                    showCrosshair = true
-                }
-                RoundIconButton(
-                    icon = if (rotateWithHeading) Icons.Outlined.Navigation else Icons.Outlined.MyLocation,
-                    contentDescription = if (rotateWithHeading) stringResource(R.string.heading_up_mode_cd) else stringResource(R.string.go_to_location_cd),
-                    tint = if (followMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+
+                // Tombol putar di peta penuh — memulai Flyover ala Strava.
+                com.nyasar.app.ui.components.RouteMapReplayButton(
                     onClick = {
-                        if (viewModel.hasLocationPermission()) {
-                            viewModel.centerOnLocation()
-                        } else {
-                            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        is3D = true
+                        flyover.start()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .navigationBarsPadding()
+                        .offset(y = -(elevationCardHeightDp + 12.dp))
+                        .padding(start = 16.dp)
+                )
+
+                // --- Elevation card: floating at the bottom of the full map —
+                // --- same ElevationSection chart as before (identical component,
+                // --- same scrub→highlight camera link), just re-hosted here.
+                AnimatedAppear(modifier = Modifier.align(Alignment.BottomCenter)) {
+                    Surface(
+                        shape = RoundedCornerShape(NyasarRadius.card),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = NyasarElevation.cardTonal,
+                        shadowElevation = NyasarElevation.floatingShadow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .onSizeChanged { with(density) { elevationCardHeightDp = it.height.toDp() } }
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            ElevationSection(state) { highlightLatLng = it }
                         }
                     }
-                )
-            }
-
-            // Tombol putar di peta penuh — animasi garis dengan kamera 3D.
-            com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = {
-                    replayNonce++
-                    is3D = com.nyasar.app.ui.components.tiltMap3D(fullscreenMapInstance)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .offset(y = -(elevationCardHeightDp + 12.dp))
-                    .padding(start = 16.dp)
-            )
-
-            // --- Elevation card: floating at the bottom of the full map —
-            // --- same ElevationSection chart as before (identical component,
-            // --- same scrub→highlight camera link), just re-hosted here.
-            AnimatedAppear(modifier = Modifier.align(Alignment.BottomCenter)) {
-                Surface(
-                    shape = RoundedCornerShape(NyasarRadius.card),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = NyasarElevation.cardTonal,
-                    shadowElevation = NyasarElevation.floatingShadow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .onSizeChanged { with(density) { elevationCardHeightDp = it.height.toDp() } }
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        ElevationSection(state) { highlightLatLng = it }
-                    }
                 }
             }
+
+            // Overlay Flyover ala Strava: judul, jarak, elevasi + kontrol.
+            com.nyasar.app.ui.components.FlyoverOverlay(
+                controller = flyover,
+                track = state.track,
+                title = displayRouteName(state.name).ifBlank {
+                    stringResource(R.string.default_route_name)
+                },
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 

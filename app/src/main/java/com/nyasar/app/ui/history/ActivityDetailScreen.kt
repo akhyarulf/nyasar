@@ -171,13 +171,20 @@ fun ActivityDetailScreen(
     // Full-screen map state + fit padding (browse-detail parity). Declared
     // here (screen scope) so the overlay can draw over the whole Scaffold.
     var activityMapExpanded by remember { mutableStateOf(false) }
-    // Tombol putar di peta: memutar ulang animasi garis rute.
-    var activityReplayNonce by remember { mutableStateOf(0) }
+    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
+    // geser progres, Re-Center, dan overlay statistik.
+    val activityFlyover = remember { com.nyasar.app.ui.components.FlyoverController() }
+    // Tombol putar di peta hero membuka peta penuh lalu memulai Flyover.
+    var activityPendingPlay by remember { mutableStateOf(false) }
     // Mode 3D (peta penuh) + instance peta penuh untuk tombol miring.
     var is3D by remember { mutableStateOf(false) }
     var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     androidx.activity.compose.BackHandler(enabled = activityMapExpanded) {
         activityMapExpanded = false
+    }
+    // Peta penuh ditutup -> Flyover berhenti.
+    LaunchedEffect(activityMapExpanded) {
+        if (!activityMapExpanded) activityFlyover.stop()
     }
     val activityFitPaddingPx = with(androidx.compose.ui.platform.LocalDensity.current) {
         72.dp.toPx()
@@ -362,6 +369,7 @@ fun ActivityDetailScreen(
                             speedUnit = speedUnit,
                             waypointsVisible = waypointsVisible,
                             onExpandMap = { activityMapExpanded = true },
+                            onPlayFlyover = { activityPendingPlay = true; activityMapExpanded = true },
                             backtrackEnabled = backtrackEnabled,
                             onStartBacktrack = onStartBacktrack,
                             scrollState = detailScrollState
@@ -391,8 +399,16 @@ fun ActivityDetailScreen(
                                     userWaypoints = state.waypointsDuringActivity,
                                     waypointsVisible = waypointsVisible,
                                     showTrackEndpoints = true,
-                                    replayKey = activityReplayNonce,
-                                    onMapReady = { expandedMapInstance = it }
+                                    replayKey = activityFlyover.replayKey,
+                                    flyover = activityFlyover,
+                                    onMapReady = { map ->
+                                        expandedMapInstance = map
+                                        if (activityPendingPlay) {
+                                            activityPendingPlay = false
+                                            is3D = true
+                                            activityFlyover.start()
+                                        }
+                                    }
                                 )
                                 Surface(
                                     shape = androidx.compose.foundation.shape.CircleShape,
@@ -412,54 +428,60 @@ fun ActivityDetailScreen(
                                         )
                                     }
                                 }
-                                // Tombol putar — sama seperti peta preview lain.
-                                com.nyasar.app.ui.components.RouteMapReplayButton(
-                                    onClick = { activityReplayNonce++ },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomStart)
-                                        .navigationBarsPadding()
-                                        .padding(start = 16.dp, bottom = 16.dp)
-                                )
-                                // Angka jarak + elevasi yang naik selama animasi.
-                                com.nyasar.app.ui.components.RouteReplayStats(
-                                    track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
-                                    replayKey = activityReplayNonce,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .statusBarsPadding()
-                                        .padding(top = 12.dp)
-                                )
-                                // Layer picker — bottom-right like every other
-                                // map screen (Home/RoutePreview/DrawRoute/browse
-                                // detail); same button + sheet, same persisted
-                                // app-wide toggles.
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .navigationBarsPadding()
-                                        .padding(end = 16.dp, bottom = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    com.nyasar.app.ui.components.Map3DButton(
-                                        active = is3D,
-                                        onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+                                if (!activityFlyover.active) {
+                                    // Tombol putar — memulai Flyover ala Strava.
+                                    com.nyasar.app.ui.components.RouteMapReplayButton(
+                                        onClick = {
+                                            is3D = true
+                                            activityFlyover.start()
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .navigationBarsPadding()
+                                            .padding(start = 16.dp, bottom = 16.dp)
                                     )
-                                    Surface(
-                                        shape = androidx.compose.foundation.shape.CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        tonalElevation = 3.dp,
-                                        modifier = Modifier.size(44.dp)
+                                    // Layer picker — bottom-right like every other
+                                    // map screen (Home/RoutePreview/DrawRoute/browse
+                                    // detail); same button + sheet, same persisted
+                                    // app-wide toggles.
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .navigationBarsPadding()
+                                            .padding(end = 16.dp, bottom = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        IconButton(onClick = { showLayerSheet = true }) {
-                                            Icon(
-                                                Icons.Outlined.Layers,
-                                                contentDescription = stringResource(R.string.map_layer_cd),
-                                                tint = MaterialTheme.colorScheme.onSurface
-                                            )
+                                        com.nyasar.app.ui.components.Map3DButton(
+                                            active = is3D,
+                                            onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+                                        )
+                                        Surface(
+                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            tonalElevation = 3.dp,
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            IconButton(onClick = { showLayerSheet = true }) {
+                                                Icon(
+                                                    Icons.Outlined.Layers,
+                                                    contentDescription = stringResource(R.string.map_layer_cd),
+                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
                                         }
                                     }
                                 }
+                                // Overlay Flyover ala Strava: judul, pace/speed,
+                                // jarak, elevasi + bilah kontrol di bawah.
+                                com.nyasar.app.ui.components.FlyoverOverlay(
+                                    controller = activityFlyover,
+                                    track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
+                                    title = activity.name,
+                                    sportType = com.nyasar.app.recording.SportType.fromString(activity.sportType),
+                                    speedUnit = speedUnit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
@@ -609,13 +631,12 @@ private fun ActivityDetailContent(
     speedUnit: String = "kmh",
     waypointsVisible: Boolean = true,
     onExpandMap: () -> Unit = {},
+    onPlayFlyover: () -> Unit = {},
     backtrackEnabled: Boolean = false,
     onStartBacktrack: (String) -> Unit = {},
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState()
 ) {
     var scrubbedPoint by remember { mutableStateOf<ElevationPoint?>(null) }
-    // Tombol putar di peta hero: memutar ulang animasi garis rute.
-    var replayNonce by remember { mutableStateOf(0) }
     // Mode 3D di peta hero.
     var hero3D by remember { mutableStateOf(false) }
     var heroMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
@@ -649,7 +670,6 @@ private fun ActivityDetailContent(
                 track = if (plannedTrack.isNotEmpty()) plannedTrack else actualTrack,
                 actualTrack = if (plannedTrack.isNotEmpty()) actualTrack else emptyList(),
                 showTrackEndpoints = true,
-                replayKey = replayNonce,
                 onMapReady = { heroMapInstance = it },
                 highlightPoint = scrubbedPoint?.let { org.maplibre.android.geometry.LatLng(it.lat, it.lon) },
                 userWaypoints = waypointsDuringActivity,
@@ -678,9 +698,9 @@ private fun ActivityDetailContent(
                     )
                 }
             }
-            // Tombol putar — memutar ulang animasi garis rute.
+            // Tombol putar — buka Flyover layar penuh ala Strava.
             com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = { replayNonce++ },
+                onClick = onPlayFlyover,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp)
@@ -692,14 +712,6 @@ private fun ActivityDetailContent(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 64.dp)
-            )
-            // Angka jarak + elevasi yang naik selama animasi garis.
-            com.nyasar.app.ui.components.RouteReplayStats(
-                track = if (plannedTrack.isNotEmpty()) plannedTrack else actualTrack,
-                replayKey = replayNonce,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(12.dp)
             )
             }
             // Legend BELOW the map, not floating on it: inside the Box it sat

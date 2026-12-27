@@ -150,7 +150,14 @@ fun PublicRouteDetailScreen(
     // Tombol putar di peta hero: buka peta penuh miring lalu animasikan garis.
     var pendingPlay by remember { mutableStateOf(false) }
     var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
+    // geser progres, Re-Center, dan overlay statistik.
+    val flyover = remember { com.nyasar.app.ui.components.FlyoverController() }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
+    // Peta penuh ditutup -> Flyover berhenti.
+    LaunchedEffect(mapExpanded) {
+        if (!mapExpanded) flyover.stop()
+    }
 
     // Layer-picker state for the fullscreen map (2026-09 user request):
     // basemap/overlay toggles live in the same app-wide DataStore the other
@@ -978,7 +985,8 @@ fun PublicRouteDetailScreen(
                 myRoutes = myRouteLines,
                 track = ready.track,
                 showTrackEndpoints = true,
-                replayKey = heroReplayNonce,
+                replayKey = flyover.replayKey,
+                flyover = flyover,
                 onMapReady = { map ->
                     expandedMapInstance = map
                     if (pending3D) {
@@ -987,9 +995,9 @@ fun PublicRouteDetailScreen(
                     }
                     if (pendingPlay) {
                         pendingPlay = false
-                        // Naikkan setelah peta siap agar animasi garis berjalan
-                        // dengan kamera miring 3D.
-                        heroReplayNonce++
+                        // Mulai Flyover setelah peta siap.
+                        is3D = true
+                        flyover.start()
                     }
                 }
             )
@@ -1014,70 +1022,79 @@ fun PublicRouteDetailScreen(
                     }
                 }
             }
-            // Tombol putar di peta penuh — animasi garis dengan kamera 3D.
-            com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = {
-                    heroReplayNonce++
-                    is3D = com.nyasar.app.ui.components.tiltMap3D(expandedMapInstance)
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, bottom = 16.dp)
-            )
-            // Layer picker — bottom-right like EVERY other map screen (Home,
-            // RoutePreview, DrawRoute all stack their controls at BottomEnd;
-            // the top-left slot was this screen's one-off, fixed 2026-09).
-            // Same button + sheet as RoutePreview's fullscreen map; selection
-            // persists app-wide. navigationBarsPadding keeps the button clear
-            // of the gesture bar (this overlay has no bottom bar of its own).
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                com.nyasar.app.ui.components.Map3DButton(
-                    active = is3D,
-                    onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+            if (!flyover.active) {
+                // Tombol putar di peta penuh — memulai Flyover ala Strava.
+                com.nyasar.app.ui.components.RouteMapReplayButton(
+                    onClick = {
+                        is3D = true
+                        flyover.start()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .navigationBarsPadding()
+                        .padding(start = 16.dp, bottom = 16.dp)
                 )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 3.dp,
-                    modifier = Modifier.size(44.dp)
+                // Layer picker — bottom-right like EVERY other map screen (Home,
+                // RoutePreview, DrawRoute all stack their controls at BottomEnd;
+                // the top-left slot was this screen's one-off, fixed 2026-09).
+                // Same button + sheet as RoutePreview's fullscreen map; selection
+                // persists app-wide. navigationBarsPadding keeps the button clear
+                // of the gesture bar (this overlay has no bottom bar of its own).
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    IconButton(onClick = { showLayerSheet = true }) {
-                        Icon(
-                            Icons.Outlined.Layers,
-                            contentDescription = stringResource(R.string.map_layer_cd),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                    com.nyasar.app.ui.components.Map3DButton(
+                        active = is3D,
+                        onClick = { is3D = com.nyasar.app.ui.components.toggleMap3D(expandedMapInstance) }
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 3.dp,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        IconButton(onClick = { showLayerSheet = true }) {
+                            Icon(
+                                Icons.Outlined.Layers,
+                                contentDescription = stringResource(R.string.map_layer_cd),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
+                // Route name pill top-center — orientation context over the map.
+                Surface(
+                    shape = RoundedCornerShape(NyasarRadius.pill),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    tonalElevation = 3.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 12.dp)
+                        .widthIn(max = maxWidth - 140.dp)
+                ) {
+                    Text(
+                        ready.route.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
             }
-            // Route name pill top-center — orientation context over the map.
-            Surface(
-                shape = RoundedCornerShape(NyasarRadius.pill),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                tonalElevation = 3.dp,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 12.dp)
-                    .widthIn(max = maxWidth - 140.dp)
-            ) {
-                Text(
-                    ready.route.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
+            // Overlay Flyover ala Strava: judul, jarak, elevasi + kontrol.
+            com.nyasar.app.ui.components.FlyoverOverlay(
+                controller = flyover,
+                track = ready.track,
+                title = ready.route.name,
+                modifier = Modifier.fillMaxSize()
+            )
         }
         }
     }

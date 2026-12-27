@@ -994,6 +994,11 @@
     <string name="map_replay_cd">Putar ulang animasi rute</string>
     <string name="map_3d_label">3D</string>
     <string name="map_3d_cd">Mode 3D peta</string>
+    <string name="flyover_play_cd">Putar Flyover</string>
+    <string name="flyover_pause_cd">Jeda Flyover</string>
+    <string name="flyover_stats_toggle_cd">Tampilkan atau sembunyikan statistik</string>
+    <string name="flyover_recenter_cd">Kembalikan kamera Flyover</string>
+    <string name="flyover_progress_cd">Geser posisi Flyover</string>
     <string name="route_detail_offline_ready">Peta offline sudah siap untuk area ini</string>
     <string name="route_detail_elev_network">Gagal mengunduh file GPX (jaringan).</string>
     <string name="route_detail_elev_no_data">File GPX tidak punya data elevasi.</string>

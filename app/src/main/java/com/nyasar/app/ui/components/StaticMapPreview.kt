@@ -469,7 +469,12 @@ fun StaticMapPreview(
     // Gambar peta kecil dari server (bila ada). Gagal sekali → render lokal.
     var thumbnail by remember(thumbnailUrl) { mutableStateOf<Bitmap?>(null) }
     var thumbnailFailed by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl == null) }
-    val allowLocalRender = thumbnailUrl == null || thumbnailFailed
+    // Thumbnail server sudah membawa garis rute yang di-bake (tidak bisa
+    // dianimasikan). Begitu pengguna menekan tombol putar 2D, kartu beralih
+    // ke render lokal (peta dasar saja + garis Compose) supaya garis rute
+    // benar-benar memutar ulang dari awal ke akhir.
+    var replayRequested by remember(polyline) { mutableStateOf(false) }
+    val allowLocalRender = thumbnailUrl == null || thumbnailFailed || replayRequested
 
     LaunchedEffect(thumbnailUrl) {
         val url = thumbnailUrl ?: return@LaunchedEffect
@@ -491,7 +496,7 @@ fun StaticMapPreview(
         }
     }
 
-    DisposableEffect(points, canvasW, canvasH, traceColor, thumbnailUrl, thumbnailFailed) {
+    DisposableEffect(points, canvasW, canvasH, traceColor, thumbnailUrl, thumbnailFailed, replayRequested) {
         val w = canvasW
         val h = canvasH
         var snapshotter: MapSnapshotter? = null
@@ -661,6 +666,13 @@ fun StaticMapPreview(
     val traceProgress = remember { Animatable(0f) }
     val growthDurationMs = remember(points) { adaptiveLineGrowthDurationMs(points) }
     LaunchedEffect(points, replayKey) {
+        if (replayKey > 0) replayRequested = true
+        // Kartu thumbnail: tunggu peta dasar hasil render lokal siap dulu,
+        // baru garis rute mulai menggambar (kalau tidak, animasi selesai
+        // sebelum peta tampil dan putaran terlihat diam).
+        if (replayKey > 0 && thumbnailUrl != null && !thumbnailFailed) {
+            snapshotFlow { rendered != null }.first { it }
+        }
         traceProgress.snapTo(0f)
         traceProgress.animateTo(
             targetValue = 1f,
@@ -683,7 +695,7 @@ fun StaticMapPreview(
                 // blank while the map renders or when there is no signal.
                 drawRect(fallbackBg)
                 val dstSize = IntSize(size.width.toInt(), size.height.toInt())
-                if (thumbImage != null) {
+                if (thumbImage != null && !replayRequested) {
                     // Gambar dari server sudah berisi peta + garis rute.
                     drawImage(
                         image = thumbImage,

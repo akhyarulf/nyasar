@@ -706,6 +706,9 @@ internal fun PublicRouteCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // Tombol putar 2D di peta kartu: memutar ulang garis rute tanpa
+    // memiringkan peta (3D hanya di halaman detail).
+    var replayNonce by remember(route.id) { mutableStateOf(0) }
     // Kartu di atas kanvas redup: rute terbaca sebagai satu kartu utuh,
     // sudut 24dp, tanpa garis pemisah. Peta tetap lebar penuh DI DALAM kartu.
     Column(
@@ -881,15 +884,26 @@ internal fun PublicRouteCard(
             //     phone, while the snapshot's framing never changes.
             //     Tile sources: MapTiler topo when keyed, then OSM standard,
             //     then OpenTopoMap (see StaticMapPreview fallback chain).
-            StaticMapPreview(
-                polyline = route.trackPolyline,
-                thumbnailUrl = com.nyasar.app.data.supabase.RouteThumbnails.publicUrl(
-                    route.userId, route.id
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1080f / 640f)
-            )
+            ) {
+                StaticMapPreview(
+                    polyline = route.trackPolyline,
+                    thumbnailUrl = com.nyasar.app.data.supabase.RouteThumbnails.publicUrl(
+                        route.userId, route.id
+                    ),
+                    replayKey = replayNonce,
+                    modifier = Modifier.fillMaxSize()
+                )
+                com.nyasar.app.ui.components.RouteMapReplayButton(
+                    onClick = { replayNonce++ },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                )
+            }
 
             // (5b) Blok angka — tiga kolom sejajar di bawah peta, seperti
             //      anatomi feed referensi: label kecil di atas, angka besar

@@ -696,10 +696,7 @@
     <string name="empty_history_title">Belum ada aktivitas</string>
     <string name="empty_history_desc">Yuk mulai hiking pertamamu!</string>
 
-    <!-- Location onboarding (first launch only) -->
-    <string name="onboarding_title">Selamat datang di Nyasar!</string>
-    <string name="onboarding_body">Nyasar butuh akses lokasi untuk:\n• Merekam jalur perjalananmu via GPS\n• Menampilkan posisimu di peta dan navigasi\n\nLokasi hanya dipakai saat app sedang dibuka.</string>
-    <string name="onboarding_allow">Izinkan Lokasi</string>
+    <!-- Shared skip label for the recording permission gates -->
     <string name="onboarding_skip">Nanti Saja</string>
 
     <!-- Notification onboarding (first recording, API 33+) -->

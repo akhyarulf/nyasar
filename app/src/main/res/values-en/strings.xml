@@ -694,10 +694,7 @@
     <string name="empty_history_title">No activities yet</string>
     <string name="empty_history_desc">Time to start your first hike!</string>
 
-    <!-- Location onboarding (first launch only) -->
-    <string name="onboarding_title">Welcome to Nyasar!</string>
-    <string name="onboarding_body">Nyasar needs location access to:\n• Record your track via GPS\n• Show your position on the map and during navigation\n\nYour location is only used while the app is open.</string>
-    <string name="onboarding_allow">Allow Location</string>
+    <!-- Shared skip label for the recording permission gates -->
     <string name="onboarding_skip">Later</string>
 
     <!-- Notification onboarding (first recording, API 33+) -->

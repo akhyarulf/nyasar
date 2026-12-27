@@ -69,15 +69,9 @@ data class AppSettings(
      *  only — Navigation's next-waypoint guidance logic is functional, not
      *  an overlay, and deliberately keeps working while pins are hidden. */
     val waypointsVisible: Boolean = true,
-    /** First-launch location onboarding ("why we need GPS" explainer before
-     *  the system permission popup) has been shown+actioned. Once true it
-     *  never shows again — the request itself lives in MainActivity. */
-    val locationOnboardingShown: Boolean = false,
     /** First-time-relevant-moment notification onboarding ("why Nyasar wants
      *  to post notifications" explainer, shown when the user first reaches
-     *  the Recording screen on API 33+) has been shown+actioned. Fully
-     *  independent of [locationOnboardingShown] — either decision can be
-     *  made without the other. */
+     *  the Recording screen on API 33+) has been shown+actioned. */
     val notificationOnboardingShown: Boolean = false,
     /** Battery-optimization onboarding ("why Nyasar wants to run without
      *  battery saver restrictions" explainer, shown once right before the
@@ -129,7 +123,6 @@ class SettingsRepository(private val context: Context) {
         val OVERLAY_IDS = androidx.datastore.preferences.core.stringSetPreferencesKey("overlay_ids") // OverlayLayer.id
         val MY_ROUTES_OVERLAY = androidx.datastore.preferences.core.booleanPreferencesKey("my_routes_overlay_enabled")
         val OFFLINE_OVERLAY = androidx.datastore.preferences.core.booleanPreferencesKey("offline_coverage_overlay_enabled")
-        val LOCATION_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("location_onboarding_shown")
         val NOTIFICATION_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("notification_onboarding_shown")
         val BATTERY_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("battery_optimization_onboarding_shown")
         val BACKGROUND_LOCATION_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("background_location_onboarding_shown")
@@ -152,7 +145,6 @@ class SettingsRepository(private val context: Context) {
             myRoutesOverlayEnabled = prefs[Keys.MY_ROUTES_OVERLAY] ?: true,
             offlineOverlayEnabled = prefs[Keys.OFFLINE_OVERLAY] ?: true,
             waypointsVisible = prefs[Keys.WAYPOINTS_VISIBLE] ?: true,
-            locationOnboardingShown = prefs[Keys.LOCATION_ONBOARDING] ?: false,
             notificationOnboardingShown = prefs[Keys.NOTIFICATION_ONBOARDING] ?: false,
             batteryOptimizationOnboardingShown = prefs[Keys.BATTERY_ONBOARDING] ?: false,
             backgroundLocationOnboardingShown = prefs[Keys.BACKGROUND_LOCATION_ONBOARDING] ?: false,
@@ -246,12 +238,6 @@ class SettingsRepository(private val context: Context) {
      *  reasoning as [setMyRoutesOverlayEnabled]. */
     suspend fun setWaypointsVisible(visible: Boolean) {
         context.dataStore.edit { it[Keys.WAYPOINTS_VISIBLE] = visible }
-    }
-
-    /** Mark the first-launch location onboarding as done so the explainer
-     *  dialog never appears again on subsequent launches. */
-    suspend fun setLocationOnboardingShown() {
-        context.dataStore.edit { it[Keys.LOCATION_ONBOARDING] = true }
     }
 
     /** Mark the Recording-screen notification explainer as done (see

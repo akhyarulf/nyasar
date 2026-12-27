@@ -172,7 +172,7 @@ fun RecordingScreen(
     var autoStartConsumed by remember { mutableStateOf(false) }
 
     // POST_NOTIFICATIONS explainer (API 33+), own first-time-relevant-moment
-    // onboarding — separate from MainActivity's location explainer. Audit
+    // onboarding when the user is about to record. Audit
     // showed notifications in this app serve exactly ONE purpose: the
     // RecordingService foreground notification ("Recording aktif" + live
     // distance, channel "Recording", IMPORTANCE_LOW) — so the right moment
@@ -801,9 +801,8 @@ fun RecordingScreen(
         recoveryChecked = true
     }
 
-    // Permission was already requested app-wide in MainActivity (same
-    // comment/reasoning as HomeScreen's identical block); this just starts
-    // the pre-record GPS preview once it's actually granted.
+    // Izin lokasi diminta lewat gate start di layar ini (pola Strava); ini
+    // hanya memulai pratinjau GPS pra-rekam begitu izin benar-benar ada.
     LaunchedEffect(Unit) {
         viewModel.startLocationUpdatesIfPermitted()
     }

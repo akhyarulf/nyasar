@@ -52,7 +52,10 @@ fun SportFilterSheet(
     }
     
     val groupedSports = remember(filteredSports) {
-        filteredSports.groupBy { it.category }
+        // Urutkan kategori sesuai ordinal SportCategory (Foot, Cycle, Water,
+        // Winter, Strength, Other), bukan urutan kemunculan entri pertama
+        // (UNSPECIFIED yang masuk Other ada di awal enum SportType).
+        filteredSports.groupBy { it.category }.toSortedMap(compareBy { it.ordinal })
     }
     
     ModalBottomSheet(

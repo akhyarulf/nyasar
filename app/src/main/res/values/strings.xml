@@ -536,6 +536,7 @@
     <string name="sport_category_cycle">Olahraga Sepeda</string>
     <string name="sport_category_water">Olahraga Air</string>
     <string name="sport_category_winter">Olahraga Salju</string>
+    <string name="sport_category_strength">Olahraga Kekuatan</string>
     <string name="sport_category_other">Lainnya</string>
 
     <!-- Waypoint categories -->

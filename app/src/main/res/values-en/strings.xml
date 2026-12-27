@@ -534,6 +534,7 @@
     <string name="sport_category_cycle">Cycle Sports</string>
     <string name="sport_category_water">Water Sports</string>
     <string name="sport_category_winter">Winter Sports</string>
+    <string name="sport_category_strength">Strength</string>
     <string name="sport_category_other">Other</string>
 
     <!-- Waypoint categories -->

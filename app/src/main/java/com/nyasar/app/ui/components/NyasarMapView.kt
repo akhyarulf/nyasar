@@ -1240,7 +1240,7 @@ fun NyasarMapView(
         val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
             map.getStyle { s -> if (cont.isActive) cont.resume(s) }
         } ?: return@LaunchedEffect
-        runCatching { animateTrackReplay(map, style, track, motionEnabledForTrack) }
+        runCatching { animateTrackReplay(map, style, track, motionEnabledForTrack, mapView.width, mapView.height) }
     }
 
     // Rute yang diketuk di tab Peta (overlay Jelajah / Jalur Saya) juga tumbuh
@@ -2168,10 +2168,53 @@ fun adaptiveLineGrowthDurationMs(points: List<TrackPoint>): Long {
     return (1200.0 + 90.0 * km).coerceIn(1200.0, 8000.0).toLong()
 }
 
-/** Zoom kamera Flyover (makin panjang rute, makin jauh kamera). */
+/** Zoom kamera Flyover. Mengikuti konsep Strava: kamera cukup dekat ke
+ *  rute (bangunan & tikungan terbaca), hanya sedikit menjauh untuk rute
+ *  panjang. */
 fun adaptiveFlyoverZoom(points: List<TrackPoint>): Double {
     val km = trackDistanceMeters(points) / 1000.0
-    return (16.0 - 0.30 * km).coerceIn(11.5, 16.0)
+    return (16.6 - 0.16 * km).coerceIn(13.4, 16.6)
+}
+
+/** Meter per piksel peta pada [zoom] dan lintang [lat] (tile 256 px). */
+private fun metersPerPixel(zoom: Double, lat: Double): Double =
+    156543.03392 * kotlin.math.cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
+
+/** Jarak (meter) titik target di depan ujung garis supaya ujung garis tampil
+ *  di sepertiga bawah layar, seperti kamera Flyover Strava. */
+private fun flyoverAheadMeters(zoom: Double, lat: Double, heightPx: Int, tiltDeg: Double): Double {
+    val mpp = metersPerPixel(zoom, lat)
+    val h = if (heightPx > 0) heightPx.toDouble() else 1600.0
+    val tiltRad = Math.toRadians(tiltDeg.coerceAtLeast(20.0))
+    // 0,15 x tinggi layar di bawah titik tengah, dibagi sin(tilt) karena
+    // kamera miring memampatkan tanah di depan.
+    return (mpp * h * 0.15 / kotlin.math.sin(tiltRad)).coerceIn(40.0, 2500.0)
+}
+
+/** Zoom yang memuat seluruh rute untuk penutup Flyover (kamera ditarik
+ *  menjauh ke tampilan utuh, seperti akhir video 3D Strava). */
+private fun flyoverFitZoom(points: List<TrackPoint>, widthPx: Int, heightPx: Int): Double {
+    val w = if (widthPx > 0) widthPx.toDouble() else 1080.0
+    val h = if (heightPx > 0) heightPx.toDouble() else 1920.0
+    var minLat = Double.MAX_VALUE
+    var maxLat = -Double.MAX_VALUE
+    var minLon = Double.MAX_VALUE
+    var maxLon = -Double.MAX_VALUE
+    for (p in points) {
+        if (p.lat < minLat) minLat = p.lat
+        if (p.lat > maxLat) maxLat = p.lat
+        if (p.lon < minLon) minLon = p.lon
+        if (p.lon > maxLon) maxLon = p.lon
+    }
+    val midLat = (minLat + maxLat) / 2.0
+    val lonSpan = (maxLon - minLon).coerceAtLeast(0.0004)
+    val latSpan = (maxLat - minLat).coerceAtLeast(0.0004)
+    val mppX = lonSpan * 111320.0 * kotlin.math.cos(Math.toRadians(midLat)) / (w * 0.72)
+    val mppY = latSpan * 110540.0 / (h * 0.42)
+    val mpp = maxOf(mppX, mppY, 0.2)
+    val zoom = kotlin.math.ln(156543.03392 * kotlin.math.cos(Math.toRadians(midLat)) / mpp) /
+        kotlin.math.ln(2.0)
+    return zoom.coerceIn(3.0, 17.5)
 }
 
 /**
@@ -2181,14 +2224,13 @@ fun adaptiveFlyoverZoom(points: List<TrackPoint>): Double {
  * garis utuh dan penanda mulai/finis ditampilkan lagi.
  */
 /**
- * Kurva progres Flyover: melambat lembut di awal dan akhir, cepat di tengah
- * (smoothstep). Dipakai bersama oleh garis, kamera, dan chip angka supaya
- * ketiganya selalu sinkron. Ganti dari FastOutSlowIn yang terlalu lambat
- * di ujung untuk rute panjang.
+ * Kurva progres Flyover: laju hampir konstan seperti video 3D Strava, hanya
+ * melambat lembut di awal dan akhir (p(t) = t - (0,7/2π)·sin(2πt)). Dipakai
+ * bersama oleh garis, kamera, dan chip angka supaya ketiganya selalu sinkron.
  */
 fun flyoverEasing(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
-    return x * x * (3f - 2f * x)
+    return (x - 0.11141f * kotlin.math.sin((2.0 * Math.PI * x).toFloat())).coerceIn(0f, 1f)
 }
 
 /** Jarak kumulatif tiap titik (radian busur, equirectangular) untuk animasi. */
@@ -2254,7 +2296,9 @@ private suspend fun animateTrackReplay(
     map: MapLibreMap,
     style: org.maplibre.android.maps.Style,
     track: List<TrackPoint>,
-    motionEnabled: Boolean
+    motionEnabled: Boolean,
+    mapWidthPx: Int = 0,
+    mapHeightPx: Int = 0
 ) {
     if (!motionEnabled) {
         animateTrackGrowth(style, track, false)
@@ -2269,23 +2313,36 @@ private suspend fun animateTrackReplay(
     ensureTrackHeadLayers(style)
     val headSource = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK_HEAD)
     val flyoverZoom = adaptiveFlyoverZoom(track)
+    val startLat = points[0].lat
+    val startLon = points[0].lon
+    // Bidikan ke depan mengikuti skala layar pada zoom Flyover: makin jauh
+    // kamera, makin jauh titik yang dilihat ke depan rute.
+    val mpp = metersPerPixel(flyoverZoom, startLat)
+    val heightPx = if (mapHeightPx > 0) mapHeightPx.toDouble() else 1600.0
+    val lookaheadMeters = (mpp * heightPx * 0.08).coerceIn(50.0, 1200.0)
+    val leadUnits = lookaheadMeters / 6371000.0
+    val aheadMeters = flyoverAheadMeters(flyoverZoom, startLat, mapHeightPx, MAP_3D_TILT_DEG)
+    val aheadUnits = aheadMeters / 6371000.0
     runCatching {
         startLayer?.setProperties(PropertyFactory.visibility("none"))
         endLayer?.setProperties(PropertyFactory.visibility("none"))
     }
 
-    // --- Kamera Flyover yang halus (gaya video 3D Strava) ---
-    // Arah pandang diambil dari titik 60 m di depan ujung garis, bukan dari
-    // segmen GPS terakhir, lalu dihaluskan. Posisi target juga dihaluskan.
-    // 1,1 detik pertama kamera bergerak mulus dari posisi kamera sebelumnya
-    // (tilt, zoom, arah) ke posisi mengikuti rute, jadi tidak ada lompatan.
+    // --- Kamera Flyover ala video 3D Strava ---
+    // Ujung garis diletakkan di sepertiga bawah layar: titik target berada
+    // di depan ujung garis sejauh jarak layar (aheadUnits). Arah pandang
+    // diambil dari titik di depan ujung (lookahead), bukan segmen GPS
+    // terakhir, lalu dihaluskan supaya tikungan tidak membuat kamera kaku.
+    // 1,2 detik pertama kamera bergerak mulus dari posisi sebelumnya (tilt,
+    // zoom, arah) ke posisi mengikuti rute, jadi tidak ada lompatan.
     val cum = cumulativeTrackDistance(points)
     val total = cum.last()
-    val leadUnits = 60.0 / 6371000.0
     val base = map.cameraPosition
-    val introMs = 1100.0
-    var smLat = base.target?.latitude ?: points[0].lat
-    var smLon = base.target?.longitude ?: points[0].lon
+    val baseLat = base.target?.latitude ?: startLat
+    val baseLon = base.target?.longitude ?: startLon
+    val introMs = 1200.0
+    var smLat = baseLat
+    var smLon = baseLon
     var smBearing = base.bearing
     var lastNs = 0L
     var startNs = 0L
@@ -2315,21 +2372,19 @@ private suspend fun animateTrackReplay(
                     // berbalik arah.
                     pointAlongTrack(points, cum, headDist).third
                 }
-                val kb = 1.0 - Math.exp(-dt / 0.40)
+                val kb = 1.0 - Math.exp(-dt / 0.35)
                 val delta = ((rawBearing - smBearing + 540.0) % 360.0) - 180.0
                 smBearing += delta * kb
-                val kt = 1.0 - Math.exp(-dt / 0.22)
-                // Target sedikit di depan ujung garis supaya ujung garis
-                // berada di bagian bawah layar, seperti kamera Strava.
-                val focusDist = (headDist + leadUnits * 0.45).coerceAtMost(total)
+                val kt = 1.0 - Math.exp(-dt / 0.24)
+                val focusDist = (headDist + aheadUnits).coerceAtMost(total)
                 val focus = pointAlongTrack(points, cum, focusDist)
                 smLat += (focus.first - smLat) * kt
                 smLon += (focus.second - smLon) * kt
 
                 val intro = ((now - startNs) / 1e6 / introMs).coerceIn(0.0, 1.0)
                 val introEased = intro * intro * (3.0 - 2.0 * intro)
-                val targetLat = (base.target?.latitude ?: smLat) + (smLat - (base.target?.latitude ?: smLat)) * introEased
-                val targetLon = (base.target?.longitude ?: smLon) + (smLon - (base.target?.longitude ?: smLon)) * introEased
+                val targetLat = baseLat + (smLat - baseLat) * introEased
+                val targetLon = baseLon + (smLon - baseLon) * introEased
                 val bearing = lerpAngle(base.bearing, smBearing, introEased)
                 val zoom = base.zoom + (flyoverZoom - base.zoom) * introEased
                 val tilt = base.tilt + (MAP_3D_TILT_DEG - base.tilt) * introEased
@@ -2343,6 +2398,21 @@ private suspend fun animateTrackReplay(
                     org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(position)
                 )
             }
+        )
+        // Penutup ala Strava: kamera ditarik menjauh ke tampilan seluruh
+        // rute dengan sudut miring, lalu penanda mulai/finis muncul.
+        val bounds = boundsOf(track)
+        val endZoom = flyoverFitZoom(track, mapWidthPx, mapHeightPx)
+        map.animateCamera(
+            org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
+                org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(bounds.center)
+                    .zoom(endZoom)
+                    .tilt(45.0)
+                    .bearing(0.0)
+                    .build()
+            ),
+            1800
         )
     } finally {
         runCatching {

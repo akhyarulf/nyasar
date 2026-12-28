@@ -646,6 +646,7 @@
     <string name="recording_stat_avg_speed">Rata-rata</string>
     <string name="recording_stat_max_speed">Maks</string>
     <string name="recording_stat_avg_split">Rata2 split (/%1$s)</string>
+    <string name="recording_split_label">Split (/%1$s)</string>
     <string name="recording_stat_avg_speed_label">Rata2 kecepatan (%1$s)</string>
     <string name="recording_stat_gps_points">Titik GPS</string>
     <string name="stat_duration">Durasi</string>

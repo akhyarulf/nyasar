@@ -71,6 +71,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -1118,8 +1126,21 @@ fun RecordingScreen(
     val locationServicesEnabled = rememberLocationServicesEnabled(viewModel::hasLocationServicesEnabled)
     var statBarHeight by remember { mutableStateOf(180.dp) }
     val bottomClearance = statBarHeight + 12.dp
+    // Geometric transform untuk animasi kartu statistik -> layar penuh ala
+    // Strava: posisi kartu di dalam root dipakai sebagai titik awal, jadi
+    // layar penuh terlihat mengembang dari kotak kecil itu sendiri.
+    var statsCardBounds by remember { mutableStateOf(Rect.Zero) }
+    var rootOriginInWindow by remember { mutableStateOf(Offset.Zero) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned {
+                rootOriginInWindow = it.localToRoot(Offset.Zero)
+                rootSize = it.size
+            }
+    ) {
         NyasarMapView(
             modifier = Modifier.fillMaxSize(),
             provider = provider,
@@ -1930,6 +1951,17 @@ fun RecordingScreen(
         // expanded state instead of always shown, keeping the collapsed
         // card matching the reference design.
         var statsExpanded by remember { mutableStateOf(false) }
+        // Back menutup statistik penuh dulu sebelum keluar layar.
+        BackHandler(enabled = statsExpanded) { statsExpanded = false }
+        val statsTransition = updateTransition(targetState = statsExpanded, label = "statsExpand")
+        val statsExpandProgress by statsTransition.animateFloat(
+            transitionSpec = {
+                if (targetState) tween(NyasarMotion.SLOW_MS, easing = NyasarMotion.EmphasizedDecelerate)
+                else tween(NyasarMotion.BASE_MS, easing = NyasarMotion.EmphasizedAccelerate)
+            },
+            label = "statsExpandProgress"
+        ) { if (it) 1f else 0f }
+        val statsCardInteraction = remember { MutableInteractionSource() }
         // Kartu statistik MELAYANG + sheet kontrol terpisah (anatomi Strava):
         // kartu gelap dengan keempat sudut membulat, mengambang 16dp dari tepi
         // layar, lalu sheet kontrol selebar layar di bawahnya. Sebelumnya
@@ -1949,15 +1981,24 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .graphicsLayer { alpha = 1f - statsExpandProgress }
                 .onSizeChanged { size ->
                     statBarHeight = with(density) { size.height.toDp() }
                 }
         ) {
             // ── Kartu statistik (kartu feed di atas peta) ──
+            // Ketuk di mana saja pada kartu untuk membuka statistik penuh,
+            // seperti Strava — bukan hanya ikon di pojok.
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 12.dp)
+                    .onGloballyPositioned { statsCardBounds = it.boundsInRoot() }
+                    .pressScale(statsCardInteraction)
+                    .clickable(
+                        interactionSource = statsCardInteraction,
+                        indication = null
+                    ) { statsExpanded = true },
                 // Radius 16dp, lebih kecil dari kartu kontrol 24dp (bentuk
                 // kartu stat Strava). Tanpa bayangan — kartu duduk di atas peta
                 // yang sudah diredupkan, seperti kanvas feed.
@@ -2207,26 +2248,28 @@ fun RecordingScreen(
             }
         }
 
-        // Strava-style FULL-SCREEN stats overlay — the card's expand button
-        // opens this instead of growing the bottom card. Covers the map +
-        // card (with its own status-bar padding), shows every stat Nyasar
-        // tracks in a scrollable Strava-like layout, and keeps the live
-        // recording controls at the bottom so the session is never stranded.
-        // Enter/exit: slide up + fade (shared motion tokens); the collapse
-        // icon crossfades back to OpenInFull.
-        AnimatedVisibility(
-            visible = statsExpanded,
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = NyasarMotion.enter()) +
-                fadeIn(animationSpec = NyasarMotion.enter()),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = NyasarMotion.exit()) +
-                fadeOut(animationSpec = NyasarMotion.exit())
-        ) {
+        // Strava-style FULL-SCREEN stats overlay — the whole stat card opens
+        // this. The overlay starts as the card's exact rectangle (scale +
+        // translation anchored at the card) and grows into a full-screen
+        // surface, so the expansion visibly comes out of the small box.
+        if (statsExpanded || statsExpandProgress > 0.001f) {
+            val rootW = rootSize.width.toFloat().coerceAtLeast(1f)
+            val rootH = rootSize.height.toFloat().coerceAtLeast(1f)
+            val cardLeft = statsCardBounds.left - rootOriginInWindow.x
+            val cardTop = statsCardBounds.top - rootOriginInWindow.y
+            val fromScaleX = (statsCardBounds.width / rootW).coerceIn(0.05f, 1f)
+            val fromScaleY = (statsCardBounds.height / rootH).coerceIn(0.05f, 1f)
+            val corner = NyasarRadius.card * (1f - statsExpandProgress)
             RecordingStatsOverlay(
                 state = state,
                 speedUnit = speedUnit,
                 status = effectiveStatus,
                 routeName = previewRouteName,
                 onCollapse = { statsExpanded = false },
+                onOpenOptions = {
+                    statsExpanded = false
+                    setPanelExpanded(true)
+                },
                 onStart = { gateAutoStart(previewRouteId ?: routeId) },
                 onPause = viewModel::pauseRecording,
                 onResume = viewModel::resumeRecording,
@@ -2235,7 +2278,19 @@ fun RecordingScreen(
                 onClearRoute = { previewRouteId = null },
                 selectedSportType = state.sportType,
                 onSportSelected = { type -> viewModel.selectSportType(type) },
-                onShowSportFilter = { showSportFilterSheet = true }
+                onShowSportFilter = { showSportFilterSheet = true },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val p = statsExpandProgress
+                        scaleX = fromScaleX + (1f - fromScaleX) * p
+                        scaleY = fromScaleY + (1f - fromScaleY) * p
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = cardLeft * (1f - p)
+                        translationY = cardTop * (1f - p)
+                        alpha = p
+                    },
+                cornerRadius = corner
             )
         }
 
@@ -3112,6 +3167,7 @@ private fun RecordingStatsOverlay(
     status: RecordingStatus,
     routeName: String?,
     onCollapse: () -> Unit,
+    onOpenOptions: () -> Unit,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -3120,7 +3176,9 @@ private fun RecordingStatsOverlay(
     onClearRoute: (() -> Unit)?,
     selectedSportType: String,
     onSportSelected: (com.nyasar.app.recording.SportType) -> Unit,
-    onShowSportFilter: () -> Unit
+    onShowSportFilter: () -> Unit,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 0.dp
 ) {
     val elevations = remember(state.recordedTrack) { state.recordedTrack.mapNotNull { it.elevationM } }
     // Short unit label for the speed grid ("km/h" or "mph") — see
@@ -3128,23 +3186,67 @@ private fun RecordingStatsOverlay(
     val speedUnitLabel = stringResource(
         if (speedUnit == "mph") R.string.speed_unit_mph else R.string.speed_unit_kmh
     )
+    val sportMetric = SportType.fromString(state.sportType).primaryMetric
+    val splitUnit = if (speedUnit == "mph") "mi" else "km"
+    val centerLabel: String
+    val centerValue: String
+    when (sportMetric) {
+        ShareMetric.SPEED -> {
+            centerLabel = stringResource(R.string.recording_stat_avg_speed_label, speedUnitLabel)
+            centerValue = com.nyasar.app.util.SpeedUtils.speedValue(state.avgSpeedKmh, speedUnit, 1)
+        }
+        ShareMetric.SWIM_PACE -> {
+            centerLabel = stringResource(R.string.share_stat_pace_100m)
+            centerValue = com.nyasar.app.recording.SportMetrics
+                .formatPacePer100m(state.distanceMeters, state.movingTimeMs)
+                .substringBefore(" ")
+        }
+        ShareMetric.ROW_PACE -> {
+            centerLabel = stringResource(R.string.share_stat_pace_500m)
+            centerValue = com.nyasar.app.recording.SportMetrics
+                .formatPacePer500m(state.distanceMeters, state.movingTimeMs)
+                .substringBefore(" ")
+        }
+        else -> {
+            centerLabel = stringResource(R.string.recording_stat_avg_split, splitUnit)
+            centerValue = com.nyasar.app.util.SpeedUtils
+                .formatPace(state.avgSpeedKmh, speedUnit)
+                .substringBefore(" ")
+        }
+    }
+    // Split per km langsung dari jejak yang sedang direkam — bar abu-abu
+    // bawah mengikuti jumlah split nyata (placeholder 3 bar sebelum 1 km).
+    val liveSplits = remember(state.recordedTrack) {
+        if (state.recordedTrack.size < 2) emptyList()
+        else com.nyasar.app.ui.components.computeSplits(
+            state.recordedTrack.mapIndexed { index, point ->
+                com.nyasar.app.data.db.ActivityPointEntity(
+                    activityId = "",
+                    sequence = index,
+                    lat = point.lat,
+                    lon = point.lon,
+                    elevationM = point.elevationM,
+                    speedMps = null,
+                    accuracyMeters = 0f,
+                    timestampMs = point.timestampEpochMs ?: 0L
+                )
+            }
+        )
+    }
+    val scrimInteraction = remember { MutableInteractionSource() }
     Surface(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        // Menelan ketukan di area kosong supaya peta di belakang tidak
+        // ikut menerima sentuhan saat statistik penuh terbuka.
+        modifier = modifier.clickable(
+            interactionSource = scrimInteraction,
+            indication = null,
+            onClick = {}
+        ),
+        shape = RoundedCornerShape(cornerRadius),
+        color = LocalFeedCard.current,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(Modifier.fillMaxSize()) {
-            // Fill-the-screen stats (user request 2026-09): the stats area
-            // owns ALL the space above the controls. The content column gets
-            // the viewport height as a MIN height and spreads its sections
-            // with Arrangement.SpaceBetween — tall screens fill edge to
-            // edge (no dead band under the controls), while on small screens
-            // the natural content height exceeds the minimum and the column
-            // scrolls exactly as before. The viewport height comes from the
-            // Box's own onSizeChanged and is determined by weight(1f) alone,
-            // so this never feeds back into the measurement.
             var statsViewportPx by remember { mutableStateOf(0) }
             val statsDensity = LocalDensity.current
             Box(
@@ -3163,65 +3265,121 @@ private fun RecordingStatsOverlay(
                             .fillMaxWidth()
                             .heightIn(min = with(statsDensity) { statsViewportPx.toDp() })
                             .statusBarsPadding()
-                            .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                    // Collapse affordance — the mirror of the card's expand
-                    // button, top-start like Strava's minimize arrow.
+                    // Baris atas ala Strava: ciutkan di kiri, timer besar di
+                    // tengah, gear di kanan.
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         val collapseInteraction = remember { MutableInteractionSource() }
                         IconButton(
                             onClick = onCollapse,
-                            modifier = Modifier.size(36.dp).pressScale(collapseInteraction),
+                            modifier = Modifier.size(48.dp).pressScale(collapseInteraction),
                             interactionSource = collapseInteraction
                         ) {
                             Icon(
                                 Icons.Outlined.CloseFullscreen,
                                 contentDescription = stringResource(R.string.collapse_stats_cd),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Box(
+                            Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AnimatedStatText(
+                                value = formatDuration(state.elapsedTimeMs),
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                    letterSpacing = (-0.5).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        val overlayGearInteraction = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = onOpenOptions,
+                            modifier = Modifier.size(48.dp).pressScale(overlayGearInteraction),
+                            interactionSource = overlayGearInteraction
+                        ) {
+                            Icon(
+                                Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.rec_options_cd),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
-                    // Floor gap: SpaceBetween spreads the sections across the
-                    // viewport on tall screens; fixed spacers keep minimum
-                    // breathing room when a small screen scrolls instead.
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(28.dp))
 
-                    // Duration hero — grouped so spreading never separates a
-                    // number from its label.
+                    // Metrik tengah (pace / split / kecepatan), besar di tengah.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AnimatedStatText(
-                            value = formatDuration(state.elapsedTimeMs),
-                            style = MaterialTheme.typography.displayLarge,
+                            value = centerValue,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                                letterSpacing = (-1).sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            stringResource(R.string.stat_duration),
-                            style = MaterialTheme.typography.labelMedium,
+                            centerLabel,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(40.dp))
 
-                    // Distance — the second hero metric, on its own row.
+                    // Jarak — hero kedua, besar di tengah.
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AnimatedStatText(
                             value = "%.2f".format(state.distanceMeters / 1000.0),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                                letterSpacing = (-1).sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.stat_distance) + " (km)",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(36.dp))
+
+                    // Bar split ala Strava: bar abu-abu membulat, sama lebar.
+                    val barCount = liveSplits.size.coerceIn(0, 12).let { if (it == 0) 3 else it }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        repeat(barCount) {
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(26.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.recording_split_label, splitUnit),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(28.dp))
 
                     // Speed group — divider + both rows move as ONE section
                     // so SpaceBetween spreads whole groups, not rows.
@@ -3320,29 +3478,49 @@ private fun RecordingStatsOverlay(
             }
             }
 
-            // Live controls pinned to the bottom — expanding stats never
-            // takes the session controls out of reach. Status bar inset is
-            // handled by the scroll column above; this keeps the nav bar
-            // inset exactly like the bottom card does.
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            // Lembar kontrol menempel bawah, sudut atas membulat + handle,
+            // sama seperti kartu kontrol di layar ringkas.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = NyasarRadius.lg, topEnd = NyasarRadius.lg),
+                color = LocalFeedCard.current,
+                contentColor = MaterialTheme.colorScheme.onSurface
             ) {
-                RecordingControls(
-                    status = status,
-                    routeName = routeName,
-                    onStart = onStart,
-                    onPause = onPause,
-                    onResume = onResume,
-                    onStop = onStop,
-                    onAddRoute = onAddRoute,
-                    onClearRoute = onClearRoute,
-                    selectedSportType = selectedSportType,
-                    onSportSelected = onSportSelected,
-                    onShowSportFilter = onShowSportFilter
-                )
+                Column(Modifier.navigationBarsPadding()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier
+                                .width(40.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
+                        )
+                    }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                    ) {
+                        RecordingControls(
+                            status = status,
+                            routeName = routeName,
+                            onStart = onStart,
+                            onPause = onPause,
+                            onResume = onResume,
+                            onStop = onStop,
+                            onAddRoute = onAddRoute,
+                            onClearRoute = onClearRoute,
+                            selectedSportType = selectedSportType,
+                            onSportSelected = onSportSelected,
+                            onShowSportFilter = onShowSportFilter
+                        )
+                    }
+                }
             }
         }
     }

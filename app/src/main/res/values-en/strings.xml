@@ -644,6 +644,7 @@
     <string name="recording_stat_avg_speed">Avg speed</string>
     <string name="recording_stat_max_speed">Max</string>
     <string name="recording_stat_avg_split">Avg split (/%1$s)</string>
+    <string name="recording_split_label">Split (/%1$s)</string>
     <string name="recording_stat_avg_speed_label">Avg speed (%1$s)</string>
     <string name="recording_stat_gps_points">GPS points</string>
     <string name="stat_duration">Duration</string>

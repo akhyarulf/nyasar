@@ -2240,8 +2240,8 @@ private fun flyoverOutroCameraUpdate(
     track: List<TrackPoint>
 ): org.maplibre.android.camera.CameraUpdate {
     val bounds = boundsOf(track)
-    val w = map.width.coerceAtLeast(1)
-    val h = map.height.coerceAtLeast(1)
+    val w = map.width.coerceAtLeast(1f).toInt()
+    val h = map.height.coerceAtLeast(1f).toInt()
     // Padding MapLibre: kiri, atas, kanan, bawah (px).
     val padding = intArrayOf(
         (w * 0.08).toInt(),

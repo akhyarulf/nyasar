@@ -3235,12 +3235,13 @@ private fun RecordingStatsOverlay(
     }
     val scrimInteraction = remember { MutableInteractionSource() }
     Surface(
-        // Menelan ketukan di area kosong supaya peta di belakang tidak
-        // ikut menerima sentuhan saat statistik penuh terbuka.
+        // Strava: ketuk di mana saja di luar tombol/kontrol untuk menutup
+        // statistik penuh. Tombol (ciutkan, gear) dan kontrol rekam punya
+        // clickable sendiri, jadi ketukan di situ tidak ikut menutup.
         modifier = modifier.clickable(
             interactionSource = scrimInteraction,
             indication = null,
-            onClick = {}
+            onClick = onCollapse
         ),
         shape = RoundedCornerShape(cornerRadius),
         color = LocalFeedCard.current,

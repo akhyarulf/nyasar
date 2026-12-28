@@ -42,7 +42,7 @@ fun Map3DButton(
         tonalElevation = NyasarElevation.mapControlTonal,
         shadowElevation = NyasarElevation.mapControlShadow,
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

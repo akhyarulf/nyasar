@@ -472,7 +472,7 @@
     <string name="share_text_body">Lihat aktivitasku: %1$s #Nyasar\n%2$s</string>
 
     <!-- Sport types -->
-    <string name="sport_run">Lari</string>
+    <string name="sport_run">Berlari</string>
     <string name="sport_trail_run">Trail Run</string>
     <string name="sport_walk">Jalan</string>
     <string name="sport_hike">Hiking</string>
@@ -640,11 +640,13 @@
     <string name="collapse_stats_cd">Ciutkan statistik</string>
     <string name="select_sport_cd">Pilih Olahraga</string>
     <string name="pick_route_cd">Pilih Jalur</string>
-    <string name="add_route_label">Tambah Route</string>
+    <string name="add_route_label">Tambah Rute</string>
     <string name="recording_stat_moving_time">Waktu bergerak</string>
     <string name="recording_stat_speed">Kecepatan</string>
     <string name="recording_stat_avg_speed">Rata-rata</string>
     <string name="recording_stat_max_speed">Maks</string>
+    <string name="recording_stat_avg_split">Rata2 split (/%1$s)</string>
+    <string name="recording_stat_avg_speed_label">Rata2 kecepatan (%1$s)</string>
     <string name="recording_stat_gps_points">Titik GPS</string>
     <string name="stat_duration">Durasi</string>
     <string name="stat_walking_time">Waktu Bergerak</string>

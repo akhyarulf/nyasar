@@ -62,6 +62,7 @@ import com.nyasar.app.recording.RecordingService
 import com.nyasar.app.recording.RecordingStatus
 import com.nyasar.app.recording.RecordingUiState
 import com.nyasar.app.recording.SportType
+import com.nyasar.app.recording.ShareMetric
 import com.nyasar.app.ui.components.CameraFollowMode
 import com.nyasar.app.ui.components.CompassButton
 import com.nyasar.app.ui.components.AnimatedAppear
@@ -1108,6 +1109,7 @@ fun RecordingScreen(
     }
     var mapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     var mapBearing by remember { mutableStateOf(0f) }
+    var map3D by remember { mutableStateOf(false) }
     // Ukur tinggi asli stat bar, bukan menebak offset dp tetap untuk tombol
     // di atasnya.
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -1608,25 +1610,31 @@ fun RecordingScreen(
         // Semua tombol di kolom kanan kini 52dp (dulu 44/48): satu ukuran
         // untuk seluruh kolom supaya tepi kanannya rata, dan target sentuh
         // lebih besar untuk dipakai sambil berjalan.
-        CompassButton(
-            bearingDeg = mapBearing,
-            onClick = {
-                viewModel.resetToNorthUp()
-                mapInstance?.let { map ->
-                    val reset = org.maplibre.android.camera.CameraPosition.Builder()
-                        .target(map.cameraPosition.target)
-                        .zoom(map.cameraPosition.zoom)
-                        .bearing(0.0)
-                        .build()
-                    map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(reset))
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .safeDrawingPadding()
-                .padding(top = 68.dp, end = 12.dp),
-            diameter = 48.dp
-        )
+        // Kompas Strava: hanya tampil saat peta diputar — saat utara-up
+        // kolom kanan atas hanya berisi gear, seperti layar rekam Strava.
+        val bearingNormalized = ((mapBearing % 360f) + 360f) % 360f
+        val showCompass = bearingNormalized > 0.5f && bearingNormalized < 359.5f
+        if (showCompass) {
+            CompassButton(
+                bearingDeg = mapBearing,
+                onClick = {
+                    viewModel.resetToNorthUp()
+                    mapInstance?.let { map ->
+                        val reset = org.maplibre.android.camera.CameraPosition.Builder()
+                            .target(map.cameraPosition.target)
+                            .zoom(map.cameraPosition.zoom)
+                            .bearing(0.0)
+                            .build()
+                        map.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(reset))
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(top = 68.dp, end = 12.dp),
+                diameter = 48.dp
+            )
+        }
 
         // Recording options — gear paling atas di kolom kanan (posisi yang
         // sama dengan referensi), kompas menempel di bawahnya. Deliberately NOT a new row inside the
@@ -1746,7 +1754,7 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 12.dp, bottom = mapButtonsBottom + 114.dp)
+                .padding(end = 12.dp, bottom = mapButtonsBottom + 170.dp)
         ) {
             Surface(
                 onClick = { showCrosshair = true },
@@ -1772,29 +1780,64 @@ fun RecordingScreen(
         // Layer switcher — same pattern as HomeScreen: opens the Strava-style
         // BasemapPickerSheet (grid with thumbnails), positioned above the recenter button.
         // Same shared map-control recipe as the waypoint button above.
+        // Tombol 3D — urutan kolom kanan Strava: layers, 3D, recenter.
+        com.nyasar.app.ui.components.Map3DButton(
+            active = map3D,
+            onClick = { map3D = com.nyasar.app.ui.components.toggleMap3D(mapInstance) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .safeDrawingPadding()
+                .padding(end = 12.dp, bottom = mapButtonsBottom + 58.dp)
+        )
+
         val layersInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         com.nyasar.app.ui.components.AnimatedAppear(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .safeDrawingPadding()
-                .padding(end = 12.dp, bottom = mapButtonsBottom + 58.dp)
+                .padding(end = 12.dp, bottom = mapButtonsBottom + 114.dp)
         ) {
-            Surface(
-                onClick = { showBasemapSheet = true },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
-                shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
-                modifier = Modifier
-                    .size(48.dp)
-                    .pressScale(layersInteraction)
-            ) {
-                Icon(
-                    Icons.Outlined.Layers,
-                    contentDescription = stringResource(R.string.map_layer_cd),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(12.dp)
-                )
+            Box {
+                Surface(
+                    onClick = { showBasemapSheet = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlTonal,
+                    shadowElevation = com.nyasar.app.ui.theme.NyasarElevation.mapControlShadow,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .pressScale(layersInteraction)
+                ) {
+                    Icon(
+                        Icons.Outlined.Layers,
+                        contentDescription = stringResource(R.string.map_layer_cd),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                // Lencana jumlah lapisan aktif di peta — gaya Strava.
+                val activeLayerCount = activeOverlays.size +
+                    (if (myRoutesEnabled) 1 else 0) +
+                    (if (waypointsVisible) 1 else 0) +
+                    (if (offlineOverlayEnabled) 1 else 0)
+                if (activeLayerCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 4.dp, y = (-4).dp)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Color.White),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            activeLayerCount.coerceAtMost(9).toString(),
+                            color = Color(0xFF1A1A1A),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -1906,7 +1949,6 @@ fun RecordingScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .onSizeChanged { size ->
                     statBarHeight = with(density) { size.height.toDp() }
                 }
@@ -1998,7 +2040,39 @@ fun RecordingScreen(
                         )
                     }
                 }
-                // Strava-style: Distance as hero metric (center), Time left, Elevation right
+                // Strava: Waktu | Rata2 split/kecepatan | Jarak (km), tiga
+                // kolom sama lebar.
+                val sportMetric = SportType.fromString(state.sportType).primaryMetric
+                val splitUnit = if (speedUnit == "mph") "mi" else "km"
+                val speedUnitLabel = stringResource(
+                    if (speedUnit == "mph") R.string.speed_unit_mph else R.string.speed_unit_kmh
+                )
+                val centerLabel: String
+                val centerValue: String
+                when (sportMetric) {
+                    ShareMetric.SPEED -> {
+                        centerLabel = stringResource(R.string.recording_stat_avg_speed_label, speedUnitLabel)
+                        centerValue = com.nyasar.app.util.SpeedUtils.speedValue(state.avgSpeedKmh, speedUnit, 1)
+                    }
+                    ShareMetric.SWIM_PACE -> {
+                        centerLabel = stringResource(R.string.share_stat_pace_100m)
+                        centerValue = com.nyasar.app.recording.SportMetrics
+                            .formatPacePer100m(state.distanceMeters, state.movingTimeMs)
+                            .substringBefore(" ")
+                    }
+                    ShareMetric.ROW_PACE -> {
+                        centerLabel = stringResource(R.string.share_stat_pace_500m)
+                        centerValue = com.nyasar.app.recording.SportMetrics
+                            .formatPacePer500m(state.distanceMeters, state.movingTimeMs)
+                            .substringBefore(" ")
+                    }
+                    else -> {
+                        centerLabel = stringResource(R.string.recording_stat_avg_split, splitUnit)
+                        centerValue = com.nyasar.app.util.SpeedUtils
+                            .formatPace(state.avgSpeedKmh, speedUnit)
+                            .substringBefore(" ")
+                    }
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -2011,14 +2085,13 @@ fun RecordingScreen(
                         modifier = Modifier.weight(1f)
                     )
                     BigStatBlock(
-                        "%.2f".format(state.distanceMeters / 1000.0),
-                        stringResource(R.string.stat_distance) + " (km)",
-                        modifier = Modifier.weight(1.2f),
-                        isHero = true
+                        centerValue,
+                        centerLabel,
+                        modifier = Modifier.weight(1f)
                     )
                     BigStatBlock(
-                        state.elevationGainM.roundToInt().toString(),
-                        stringResource(R.string.stat_elev_gain_up) + " (m)",
+                        "%.2f".format(state.distanceMeters / 1000.0),
+                        stringResource(R.string.stat_distance) + " (km)",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -2030,14 +2103,12 @@ fun RecordingScreen(
 
             // ── Kartu kontrol (mengambang di atas peta) ──
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                shape = RoundedCornerShape(NyasarRadius.lg),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = NyasarRadius.lg, topEnd = NyasarRadius.lg),
                 color = LocalFeedCard.current,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ) {
-                Column {
+                Column(Modifier.navigationBarsPadding()) {
                 Column(
                     Modifier
                         // Rapat ke atas dan ke bawah: setiap dp di sini memakan
@@ -2076,10 +2147,10 @@ fun RecordingScreen(
                 ) {
                     Box(
                         Modifier
-                            .width(36.dp)
+                            .width(40.dp)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f))
                     )
                 }
                 Spacer(Modifier.height(8.dp))
@@ -2956,9 +3027,10 @@ private fun RecordingControls(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 104.dp)
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 68.dp)
                     )
                 }
             }

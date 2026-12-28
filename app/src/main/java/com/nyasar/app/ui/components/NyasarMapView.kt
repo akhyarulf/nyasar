@@ -1230,7 +1230,11 @@ fun NyasarMapView(
         val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
             map.getStyle { s -> if (cont.isActive) cont.resume(s) }
         } ?: return@LaunchedEffect
-        runCatching { animateTrackGrowth(style, track, motionEnabledForTrack) }
+        // Jangan berebut garis dengan Flyover yang sedang berjalan.
+        if (flyover?.active == true) return@LaunchedEffect
+        runCatching {
+            animateTrackGrowth(style, track, motionEnabledForTrack) { flyover?.active == true }
+        }
     }
 
     // Tombol putar di peta preview: naikkan replayKey untuk Flyover — garis
@@ -2049,7 +2053,8 @@ private fun ensureTrackHeadLayers(style: org.maplibre.android.maps.Style) {
 private suspend fun animateTrackGrowth(
     style: org.maplibre.android.maps.Style,
     track: List<TrackPoint>,
-    motionEnabled: Boolean
+    motionEnabled: Boolean,
+    shouldStop: () -> Boolean = { false }
 ) {
     val source = style.getSourceAs<GeoJsonSource>(SOURCE_TRACK) ?: return
     val points = decimateForAnimation(track)
@@ -2068,13 +2073,17 @@ private suspend fun animateTrackGrowth(
         endLayer?.setProperties(PropertyFactory.visibility("none"))
     }
     try {
-        growLine(points, source, headSource, durationMs = adaptiveLineGrowthDurationMs(track))
+        growLine(points, source, headSource, durationMs = adaptiveLineGrowthDurationMs(track), shouldStop = shouldStop)
     } finally {
         runCatching {
-            source.setGeoJson(fullLine)
-            headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
-            startLayer?.setProperties(PropertyFactory.visibility("visible"))
-            endLayer?.setProperties(PropertyFactory.visibility("visible"))
+            // Bila dihentikan karena Flyover mengambil alih, biarkan Flyover
+            // yang mengatur garis dan penanda mulai/finis.
+            if (!shouldStop()) {
+                source.setGeoJson(fullLine)
+                headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
+                startLayer?.setProperties(PropertyFactory.visibility("visible"))
+                endLayer?.setProperties(PropertyFactory.visibility("visible"))
+            }
         }
     }
 }
@@ -2180,9 +2189,10 @@ fun adaptiveFlyoverZoom(points: List<TrackPoint>): Double {
     return (16.6 - 0.16 * km).coerceIn(13.4, 16.6)
 }
 
-/** Meter per piksel peta pada [zoom] dan lintang [lat] (tile 256 px). */
+/** Meter per piksel peta pada [zoom] dan lintang [lat]. MapLibre memakai
+ *  tile 512 px (lebar dunia di zoom 0 = 512 px), bukan 256 px. */
 private fun metersPerPixel(zoom: Double, lat: Double): Double =
-    156543.03392 * kotlin.math.cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
+    78271.51696 * kotlin.math.cos(Math.toRadians(lat)) / Math.pow(2.0, zoom)
 
 /** Jarak (meter) titik target di depan ujung garis supaya ujung garis tampil
  *  di sepertiga bawah layar, seperti kamera Flyover Strava. */
@@ -2213,12 +2223,51 @@ private fun flyoverFitZoom(points: List<TrackPoint>, widthPx: Int, heightPx: Int
     val midLat = (minLat + maxLat) / 2.0
     val lonSpan = (maxLon - minLon).coerceAtLeast(0.0004)
     val latSpan = (maxLat - minLat).coerceAtLeast(0.0004)
-    val mppX = lonSpan * 111320.0 * kotlin.math.cos(Math.toRadians(midLat)) / (w * 0.72)
-    val mppY = latSpan * 110540.0 / (h * 0.42)
+    val mppX = lonSpan * 111320.0 * kotlin.math.cos(Math.toRadians(midLat)) / (w * 0.62)
+    val mppY = latSpan * 110540.0 / (h * 0.30)
     val mpp = maxOf(mppX, mppY, 0.2)
-    val zoom = kotlin.math.ln(156543.03392 * kotlin.math.cos(Math.toRadians(midLat)) / mpp) /
+    val zoom = kotlin.math.ln(78271.51696 * kotlin.math.cos(Math.toRadians(midLat)) / mpp) /
         kotlin.math.ln(2.0)
     return zoom.coerceIn(3.0, 17.5)
+}
+
+/** Kamera penutup Flyover: seluruh rute masuk layar walau kamera miring
+ *  45°, dengan ruang untuk kartu statistik di atas dan bilah kontrol di
+ *  bawah. Memakai perhitungan bounds MapLibre sendiri supaya kerangka
+ *  miring dan perspektif ikut diperhitungkan. */
+private fun flyoverOutroCameraUpdate(
+    map: MapLibreMap,
+    track: List<TrackPoint>
+): org.maplibre.android.camera.CameraUpdate {
+    val bounds = boundsOf(track)
+    val w = map.width.coerceAtLeast(1)
+    val h = map.height.coerceAtLeast(1)
+    // Padding MapLibre: kiri, atas, kanan, bawah (px).
+    val padding = intArrayOf(
+        (w * 0.08).toInt(),
+        (h * 0.16).toInt(),
+        (w * 0.08).toInt(),
+        (h * 0.30).toInt()
+    )
+    val fit = runCatching {
+        map.getCameraForLatLngBounds(bounds, padding, 0.0, 45.0)
+    }.getOrNull()
+    val position = if (fit != null) {
+        org.maplibre.android.camera.CameraPosition.Builder()
+            .target(fit.target ?: bounds.center)
+            .zoom(fit.zoom)
+            .bearing(0.0)
+            .tilt(45.0)
+            .build()
+    } else {
+        org.maplibre.android.camera.CameraPosition.Builder()
+            .target(bounds.center)
+            .zoom(flyoverFitZoom(track, w, h))
+            .bearing(0.0)
+            .tilt(45.0)
+            .build()
+    }
+    return CameraUpdateFactory.newCameraPosition(position)
 }
 
 /**
@@ -2377,6 +2426,9 @@ private suspend fun animateTrackReplay(
         var userOverride = false
         var lastAppliedCam: org.maplibre.android.camera.CameraPosition? = null
         val introMs = 1200.0
+        // Garis Flyover dibuat sedikit lebih tebal supaya terbaca di kamera miring.
+        val trackLayer = style.getLayerAs<LineLayer>(LAYER_TRACK)
+        runCatching { trackLayer?.setProperties(PropertyFactory.lineWidth(5.5f)) }
 
         fun resetFromCamera() {
             base = map.cameraPosition
@@ -2463,18 +2515,7 @@ private suspend fun animateTrackReplay(
                     if (!outroStarted) {
                         outroStarted = true
                         userOverride = true
-                        val bounds = boundsOf(track)
-                        map.animateCamera(
-                            org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
-                                org.maplibre.android.camera.CameraPosition.Builder()
-                                    .target(bounds.center)
-                                    .zoom(flyoverFitZoom(track, mapWidthPx, mapHeightPx))
-                                    .tilt(45.0)
-                                    .bearing(0.0)
-                                    .build()
-                            ),
-                            1800
-                        )
+                        map.animateCamera(flyoverOutroCameraUpdate(map, track), 1800)
                     }
                 }
 
@@ -2544,6 +2585,7 @@ private suspend fun animateTrackReplay(
                 headSource?.setGeoJson(FeatureCollection.fromFeatures(emptyArray()))
                 startLayer?.setProperties(PropertyFactory.visibility("visible"))
                 endLayer?.setProperties(PropertyFactory.visibility("visible"))
+                trackLayer?.setProperties(PropertyFactory.lineWidth(TRACK_LINE_WIDTH))
             }
         }
         return
@@ -2622,19 +2664,7 @@ private suspend fun animateTrackReplay(
         )
         // Penutup ala Strava: kamera ditarik menjauh ke tampilan seluruh
         // rute dengan sudut miring, lalu penanda mulai/finis muncul.
-        val bounds = boundsOf(track)
-        val endZoom = flyoverFitZoom(track, mapWidthPx, mapHeightPx)
-        map.animateCamera(
-            org.maplibre.android.camera.CameraUpdateFactory.newCameraPosition(
-                org.maplibre.android.camera.CameraPosition.Builder()
-                    .target(bounds.center)
-                    .zoom(endZoom)
-                    .tilt(45.0)
-                    .bearing(0.0)
-                    .build()
-            ),
-            1800
-        )
+        map.animateCamera(flyoverOutroCameraUpdate(map, track), 1800)
     } finally {
         runCatching {
             source.setGeoJson(fullLine)
@@ -2657,6 +2687,7 @@ private suspend fun growLine(
     source: GeoJsonSource,
     head: GeoJsonSource?,
     durationMs: Long = 1500L,
+    shouldStop: () -> Boolean = { false },
     onFrame: ((Float, Double, Double) -> Unit)? = null
 ) {
     // Panjang kumulatif (meter, equirectangular cukup untuk animasi).
@@ -2701,7 +2732,7 @@ private suspend fun growLine(
                 if (partial.isNotEmpty()) head?.setGeoJson(Feature.fromGeometry(partial.last()))
             }
         }
-        if (t >= 1f) break
+        if (t >= 1f || shouldStop()) break
     }
 }
 

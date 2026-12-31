@@ -181,9 +181,9 @@ fun Flyover3DScreen(
 
     val bridge = remember(webView) {
         Flyover3DBridge(
-            onReady = { mainHandler.post { ready = true } },
-            onState = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
-            onExportDone = {
+            readyCb = { mainHandler.post { ready = true } },
+            stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
+            exportDoneCb = {
                 mainHandler.post {
                     if (exportingHolder.value) FlyoverExportService.stop(context)
                 }
@@ -375,21 +375,27 @@ fun Flyover3DScreen(
 /** Jembatan JS -> Kotlin. Method dipanggil di thread WebView, jadi state
  *  Compose diubah lewat main handler. */
 private class Flyover3DBridge(
-    private val onReady: () -> Unit,
-    private val onState: (Boolean, Boolean) -> Unit,
-    private val onExportDone: () -> Unit
+    private val readyCb: () -> Unit,
+    private val stateCb: (Boolean, Boolean) -> Unit,
+    private val exportDoneCb: () -> Unit
 ) {
     @JavascriptInterface
-    fun onReady() = onReady()
+    fun onReady() {
+        readyCb()
+    }
 
     @JavascriptInterface
-    fun onState(playing: Boolean, done: Boolean) = onState(playing, done)
+    fun onState(playing: Boolean, done: Boolean) {
+        stateCb(playing, done)
+    }
 
     @JavascriptInterface
     fun onFinished() = Unit
 
     @JavascriptInterface
-    fun onExportDone() = onExportDone()
+    fun onExportDone() {
+        exportDoneCb()
+    }
 }
 
 private fun buildPayload(context: Context, track: List<TrackPoint>, title: String?): String {

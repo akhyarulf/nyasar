@@ -113,7 +113,14 @@ jobs:
       # sekarang harus memblokir build. Warning tetap tidak memblokir
       # (lintDebug hanya gagal pada severity Error).
       - name: Android lint (gerbang)
-        run: gradle lintDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle lintDebug --no-daemon --stacktrace 2>&1 | tee lint-output.log || {
+            while IFS= read -r line; do
+              echo "::error::${line}"
+            done < <(grep -E 'Error:|FAILURE:|^> Task .*FAILED$' lint-output.log | head -30)
+            exit 1
+          }
 
       - name: Upload lint report
         if: always()

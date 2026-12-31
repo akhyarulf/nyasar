@@ -46,6 +46,8 @@ interface TileProvider {
  * those falls back to a plain raster build.
  */
 fun styleUrlFor(entry: BasemapEntry, context: Context? = null): String = when {
+    entry == BasemapEntry.AUTO_THEME ->
+        styleUrlFor(entry.resolveForTheme(NyasarMapTheme.isDarkTheme), context)
     entry == BasemapEntry.LIBERTY_SATELLITE -> {
         // Fix (root cause of "Liberty Satellite shows nothing", now
         // confirmed end-to-end — verified by fetching MapTiler's real

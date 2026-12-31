@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -55,6 +56,10 @@ val FeedCardDark = Color(0xFF141413)
 
 val LocalFeedCanvas = staticCompositionLocalOf { FeedCanvasLight }
 val LocalFeedCard = staticCompositionLocalOf { FeedCardLight }
+
+/** True saat tema aplikasi gelap. Dipakai peta untuk memilih gaya gelap/
+ *  terang pada basemap "Ikuti Tema" (lihat BasemapEntry.resolveForTheme). */
+val LocalNyasarDarkTheme = staticCompositionLocalOf { false }
 
 private val LightColors = lightColorScheme(
     primary = NyasarGreen,
@@ -154,6 +159,7 @@ fun NyasarTheme(
         else -> isSystemInDarkTheme()
     }
     val colors = if (darkTheme) DarkColors else LightColors
+    SideEffect { com.nyasar.app.map.NyasarMapTheme.isDarkTheme = darkTheme }
     val context = LocalContext.current
     val reducedMotion = remember(context) {
         Settings.Global.getFloat(
@@ -164,6 +170,7 @@ fun NyasarTheme(
     }
     CompositionLocalProvider(
         LocalNyasarMotionEnabled provides !reducedMotion,
+        LocalNyasarDarkTheme provides darkTheme,
         LocalFeedCanvas provides if (darkTheme) FeedCanvasDark else FeedCanvasLight,
         LocalFeedCard provides if (darkTheme) FeedCardDark else FeedCardLight
     ) {

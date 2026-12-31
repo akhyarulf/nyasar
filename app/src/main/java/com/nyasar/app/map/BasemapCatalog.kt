@@ -66,6 +66,13 @@ package com.nyasar.app.map
  * @param useYBeforeX true when the source uses {z}/{y}/{x}.
  * @param rasterTileSize upstream tileSize for the raster source.
  */
+/** Tema aplikasi terkini untuk basemap [BasemapEntry.AUTO_THEME]. Diisi oleh
+ *  NyasarTheme setiap komposisi, supaya pemanggil yang tidak punya Context
+ *  tema (mis. ViewModel unduh offline) tetap mendapat gaya yang cocok. */
+object NyasarMapTheme {
+    @Volatile var isDarkTheme: Boolean = false
+}
+
 enum class BasemapEntry(
     val gpxKey: String,
     val gpxName: String,
@@ -151,6 +158,18 @@ enum class BasemapEntry(
         "openFreeMapDark", "OpenFreeMap Dark", pickerLabel = "Dark",
         styleUrl = "https://tiles.openfreemap.org/styles/dark",
         assetPath = "styles/nyasar_strava_dark.json",
+        rasterUrl = null, maxZoom = 14,
+        attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · Contours: Copernicus WorldDEM-30 © DLR e.V. © Airbus DS"
+    ),
+
+    // Ikuti Tema — VECTOR
+    // Alias otomatis: gaya terang (libertyTopo) saat tema aplikasi terang,
+    // gaya gelap (openFreeMapDark) saat tema aplikasi gelap. Resolusi ada di
+    // [resolveForTheme]; tema terkini disimpan di [NyasarMapTheme].
+    AUTO_THEME(
+        "autoTheme", "Ikuti Tema", pickerLabel = "Auto",
+        styleUrl = null,
+        assetPath = "styles/nyasar_strava_light.json",
         rasterUrl = null, maxZoom = 14,
         attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · Contours: Copernicus WorldDEM-30 © DLR e.V. © Airbus DS"
     ),
@@ -291,6 +310,17 @@ enum class BasemapEntry(
 
     val isRaster: Boolean get() = rasterUrl != null || rasterUrls.isNotEmpty()
 
+    /**
+     * Entry yang benar-benar dirender untuk tema aplikasi ini. Hanya
+     * [AUTO_THEME] yang berubah: terang memakai [LIBERTY_TOPO], gelap memakai
+     * [DARK]. Entry lain mengembalikan dirinya sendiri.
+     */
+    fun resolveForTheme(darkTheme: Boolean): BasemapEntry = when {
+        this != AUTO_THEME -> this
+        darkTheme -> DARK
+        else -> LIBERTY_TOPO
+    }
+
     /** Grouping section shown in the picker. */
     val section: String get() = country ?: "World"
 
@@ -310,7 +340,7 @@ enum class BasemapEntry(
      *    bulk download; UtagawaMTB has no published policy at all.
      */
     val supportsOfflineDownload: Boolean
-        get() = this == LIBERTY_TOPO || this == OSM_TOPO
+        get() = this == LIBERTY_TOPO || this == OSM_TOPO || this == AUTO_THEME
 
     companion object {
         /** Parse a persisted id back to an entry, falling back to Liberty Topo.

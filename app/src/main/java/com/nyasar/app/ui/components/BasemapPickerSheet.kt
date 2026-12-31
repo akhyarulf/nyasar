@@ -540,15 +540,18 @@ private fun overlayTint(overlay: OverlayLayer): Color = when (overlay) {
 private fun BasemapThumbnail(entry: BasemapEntry, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    var bitmap by remember(entry) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var failed by remember(entry) { mutableStateOf(false) }
+    // "Ikuti Tema" dipratinjau dengan gaya yang cocok dengan tema aktif.
+    val darkTheme = com.nyasar.app.ui.theme.LocalNyasarDarkTheme.current
+    val themedEntry = remember(entry, darkTheme) { entry.resolveForTheme(darkTheme) }
+    var bitmap by remember(themedEntry) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var failed by remember(themedEntry) { mutableStateOf(false) }
 
-    LaunchedEffect(entry) {
+    LaunchedEffect(themedEntry) {
         bitmap = null
         failed = false
         val sizePx = with(density) { 200.dp.roundToPx() }
         val styleUrl = try {
-            entryStyleUrl(entry, context)
+            entryStyleUrl(themedEntry, context)
         } catch (e: Exception) {
             null
         }
@@ -567,7 +570,7 @@ private fun BasemapThumbnail(entry: BasemapEntry, modifier: Modifier = Modifier)
         val sourceFingerprint = styleUrl.hashCode().toUInt().toString(16)
         val result = MapSnapshotHelper.generateBasemapPreview(
             context = context,
-            cacheKey = "basemap_${entry.gpxKey}_$sourceFingerprint",
+            cacheKey = "basemap_${themedEntry.gpxKey}_$sourceFingerprint",
             styleUrl = styleUrl,
             widthPx = sizePx,
             heightPx = sizePx
@@ -584,7 +587,7 @@ private fun BasemapThumbnail(entry: BasemapEntry, modifier: Modifier = Modifier)
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-            failed -> GenericScene(entry, Modifier.fillMaxSize())
+            failed -> GenericScene(themedEntry, Modifier.fillMaxSize())
             else -> Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center

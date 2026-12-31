@@ -63,7 +63,7 @@ object MapSnapshotHelper {
     // independently, and bumping it here (9 -> 10) explicitly discards
     // every previously-cached basemap thumbnail once, forcing a fresh
     // MapSnapshotter fetch per entry using each entry's own real style.
-    private const val BASEMAP_PREVIEW_CACHE_VERSION = 11
+    private const val BASEMAP_PREVIEW_CACHE_VERSION = 12
 
     /** Disk-cache version for Offline Maps region card previews
      *  ([generateRegionPreview]) — independent so invalidating these never

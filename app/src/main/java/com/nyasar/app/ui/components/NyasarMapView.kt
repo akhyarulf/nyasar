@@ -449,7 +449,13 @@ fun NyasarMapView(
     // different basemap). [styleGeneration] closes the race: the effect
     // runs once more, AFTER the new style has fully loaded, against THAT
     // style.
-    LaunchedEffect(activeOverlays, basemapEntry, provider.id, styleVariant, styleGeneration) {
+    // "Ikuti Tema" mengikuti tema aplikasi: LIBERTY_TOPO saat terang, DARK
+    // saat gelap. Semua efek di bawah memakai entry yang sudah diresolusi ini,
+    // jadi ganti tema langsung memuat gaya yang cocok.
+    val themedBasemap = basemapEntry?.resolveForTheme(
+        com.nyasar.app.ui.theme.LocalNyasarDarkTheme.current
+    )
+    LaunchedEffect(activeOverlays, themedBasemap, provider.id, styleVariant, styleGeneration) {
         mapView.getMapAsync { map ->
             map.getStyle { style ->
                 com.nyasar.app.map.OverlayLayer.entries.forEach { overlay ->
@@ -512,7 +518,7 @@ fun NyasarMapView(
     // after every completed style load for the same basemap-switch race the
     // Waymarked effect documents above (symptom: "Jalur Saya" vanishing on
     // basemap change until toggled off+on).
-    LaunchedEffect(myRoutes, activeRouteId, basemapEntry, provider.id, styleVariant, styleGeneration) {
+    LaunchedEffect(myRoutes, activeRouteId, themedBasemap, provider.id, styleVariant, styleGeneration) {
         mapView.getMapAsync { map ->
             map.getStyle { style ->
                 // Skip degenerate geometry: a LineString needs >= 2 points,
@@ -604,7 +610,7 @@ fun NyasarMapView(
     // I'm looking at" elsewhere. Editing the layer set is safe here because
     // both layers are removed and rebuilt on each run, and this effect never
     // fires per frame — only when the fetched set or the selection changes.
-    LaunchedEffect(exploreRevision, exploreSelectedId, basemapEntry, provider.id, styleVariant, styleGeneration) {
+    LaunchedEffect(exploreRevision, exploreSelectedId, themedBasemap, provider.id, styleVariant, styleGeneration) {
         mapView.getMapAsync { map ->
             map.getStyle { style ->
                 val features = exploreRoutes.filter { it.points.size >= 2 }.map { it.toFeature() }
@@ -689,14 +695,14 @@ fun NyasarMapView(
     // first composition's focusBounds value is applied once inside this
     // effect and never again after — see the one-shot effect further below
     // for handling subsequent focusBounds changes intentionally.
-    LaunchedEffect(provider.id, styleVariant, basemapEntry, track, waypoints, userWaypoints, waypointsVisible) {
+    LaunchedEffect(provider.id, styleVariant, themedBasemap, track, waypoints, userWaypoints, waypointsVisible) {
         // Compute the style identity FIRST. In shared mode this is compared
         // against what the shared instance currently has loaded: a match means
         // the whole setStyle pipeline below is skipped and the effect only
         // refreshes the GeoJSON content sources. This is the line that makes
         // Home -> Recording -> Home perform zero style/tile work — the exact
         // "map reloads every screen switch" problem this whole fix targets.
-        val styleKey = SharedMapHolder.styleKey(provider.id, basemapEntry, styleVariant)
+        val styleKey = SharedMapHolder.styleKey(provider.id, themedBasemap, styleVariant)
         val styleAlreadyLoaded = shared && SharedMapHolder.isStyleLoaded(styleKey)
         mapView.getMapAsync { map ->
             // MapLibre's own built-in compass widget is separate from our
@@ -708,7 +714,7 @@ fun NyasarMapView(
             // ("kompas ketutup") — and it's redundant with our own compass
             // UI everywhere it would show up anyway.
             map.uiSettings.isCompassEnabled = false
-            val styleUri = basemapEntry?.let { provider.styleUrlFor(it, context) } ?: provider.styleUrl(styleVariant)
+            val styleUri = themedBasemap?.let { provider.styleUrlFor(it, context) } ?: provider.styleUrl(styleVariant)
             // P3K audit fix (root cause of "peta gak berubah" — the map's
             // OWN setStyle, not just MapSnapshotter, had the same problem):
             // map.setStyle(String) resolves through Style.Builder().
@@ -1322,7 +1328,7 @@ fun NyasarMapView(
     // ONE source (per-feature fillColor); the source/layers are ensured
     // idempotently here so the shared MapView — which skips the full-load
     // path when the style is already loaded — still gets them.
-    LaunchedEffect(offlineAreas, basemapEntry, provider.id, styleVariant, styleGeneration) {
+    LaunchedEffect(offlineAreas, themedBasemap, provider.id, styleVariant, styleGeneration) {
         if (offlineAreas.isEmpty()) return@LaunchedEffect
         mapView.getMapAsync { map ->
             map.getStyle { style ->

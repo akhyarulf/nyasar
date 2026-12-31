@@ -23,8 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -63,6 +67,18 @@ fun FlyoverOverlay(
     speedUnit: String = "kmh"
 ) {
     if (!controller.active) return
+    // Flyover 3D (satelit MapTiler + terrain Mapterhorn + ekspor MP4) dibuka
+    // dari tombol di bilah kontrol, menutupi peta 2D sampai ditutup.
+    var show3D by remember { mutableStateOf(false) }
+    if (show3D) {
+        com.nyasar.app.ui.flyover3d.Flyover3DScreen(
+            track = track,
+            title = title,
+            onClose = { show3D = false },
+            modifier = modifier
+        )
+        return
+    }
     Box(modifier) {
         if (controller.statsVisible && track.size >= 2) {
             FlyoverStatsCard(
@@ -79,6 +95,10 @@ fun FlyoverOverlay(
         }
         FlyoverControlBar(
             controller = controller,
+            onOpen3D = {
+                if (controller.playing) controller.togglePlay()
+                show3D = true
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -175,6 +195,7 @@ private fun FlyoverStatValue(label: String, value: String) {
 @Composable
 private fun FlyoverControlBar(
     controller: FlyoverController,
+    onOpen3D: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val progressLabel = stringResource(R.string.flyover_progress_cd)
@@ -229,6 +250,13 @@ private fun FlyoverControlBar(
                         imageVector = Icons.Outlined.MyLocation,
                         contentDescription = stringResource(R.string.flyover_recenter_cd),
                         tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                IconButton(onClick = onOpen3D) {
+                    Icon(
+                        imageVector = Icons.Filled.Terrain,
+                        contentDescription = stringResource(R.string.flyover_3d_cd),
+                        tint = RecordAccent
                     )
                 }
             }

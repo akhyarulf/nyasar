@@ -179,7 +179,7 @@ fun Flyover3DScreen(
         }
     }
 
-    val bridge = remember(webView) {
+    val bridge: Flyover3DBridge = remember(webView) {
         Flyover3DBridge(
             readyCb = { mainHandler.post { ready = true } },
             stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
@@ -374,7 +374,7 @@ fun Flyover3DScreen(
 
 /** Jembatan JS -> Kotlin. Method dipanggil di thread WebView, jadi state
  *  Compose diubah lewat main handler. */
-private class Flyover3DBridge(
+internal class Flyover3DBridge(
     private val readyCb: () -> Unit,
     private val stateCb: (Boolean, Boolean) -> Unit,
     private val exportDoneCb: () -> Unit

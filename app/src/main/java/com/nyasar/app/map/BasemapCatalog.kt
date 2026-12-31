@@ -128,6 +128,7 @@ enum class BasemapEntry(
     LIBERTY_TOPO(
         "libertyTopo", "Liberty Topo",
         styleUrl = "https://tiles.openfreemap.org/styles/liberty",
+        assetPath = "styles/nyasar_strava_light.json",
         rasterUrl = null, maxZoom = 14,
         // P3I audit fix: attribution previously claimed "© Mapterhorn" even
         // though this entry's styleUrl fetches plain OpenFreeMap Liberty —
@@ -140,7 +141,7 @@ enum class BasemapEntry(
         // ("Liberty Topo") stays as the picker label since it mirrors the
         // GPX Studio basemap list this catalog is modeled on, but the
         // legally-required text only credits what this entry truly renders.
-        attribution = "© OpenMapTiles © OpenStreetMap contributors"
+        attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · Contours: Copernicus WorldDEM-30 © DLR e.V. © Airbus DS"
     ),
 
     // OpenFreeMap Dark — VECTOR
@@ -149,8 +150,9 @@ enum class BasemapEntry(
     DARK(
         "openFreeMapDark", "OpenFreeMap Dark", pickerLabel = "Dark",
         styleUrl = "https://tiles.openfreemap.org/styles/dark",
+        assetPath = "styles/nyasar_strava_dark.json",
         rasterUrl = null, maxZoom = 14,
-        attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap"
+        attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap · Contours: Copernicus WorldDEM-30 © DLR e.V. © Airbus DS"
     ),
 
     // Liberty Satellite — VECTOR

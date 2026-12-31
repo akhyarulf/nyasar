@@ -73,9 +73,12 @@ fun styleUrlFor(entry: BasemapEntry, context: Context? = null): String = when {
         } else null
         com.nyasar.app.map.providers.RasterStyleJson.libertySatelliteStyle(imageryUrl)
     }
-    entry.styleUrl != null -> entry.styleUrl
+    // Bundled custom style (Strava-like outdoor light/dark) wins when a
+    // Context is available to read the asset; without one, fall back to the
+    // remote upstream style URL below instead of failing.
     entry.assetPath != null && context != null ->
         com.nyasar.app.map.providers.RasterStyleJson.build(entry, context)
+    entry.styleUrl != null -> entry.styleUrl
     entry.assetPath != null ->
         com.nyasar.app.map.providers.RasterStyleJson.build(entry)
     // P3K audit fix — THE root cause of "OpenStreetMap/OpenTopoMap/

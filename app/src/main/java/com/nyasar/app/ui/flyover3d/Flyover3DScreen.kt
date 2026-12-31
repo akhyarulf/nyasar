@@ -179,8 +179,10 @@ fun Flyover3DScreen(
         }
     }
 
-    val bridge: Flyover3DBridge = remember(webView) {
-        Flyover3DBridge(
+    LaunchedEffect(webView, track) {
+        // Dibuat di dalam efek (bukan lewat remember) supaya lint melihat
+        // tipe konkret Flyover3DBridge pada addJavascriptInterface.
+        val bridge = Flyover3DBridge(
             readyCb = { mainHandler.post { ready = true } },
             stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
             exportDoneCb = {
@@ -189,9 +191,6 @@ fun Flyover3DScreen(
                 }
             }
         )
-    }
-
-    LaunchedEffect(webView, track) {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

@@ -143,6 +143,16 @@ enum class BasemapEntry(
         attribution = "© OpenMapTiles © OpenStreetMap contributors"
     ),
 
+    // OpenFreeMap Dark — VECTOR
+    // Gaya gelap bawaan OpenFreeMap. Tile tetap dari tiles.openfreemap.org;
+    // tanpa kunci dan tanpa limit. Dipakai untuk mencoba tampilan dark mode.
+    DARK(
+        "openFreeMapDark", "OpenFreeMap Dark", pickerLabel = "Dark",
+        styleUrl = "https://tiles.openfreemap.org/styles/dark",
+        rasterUrl = null, maxZoom = 14,
+        attribution = "© OpenFreeMap © OpenMapTiles · Data from OpenStreetMap"
+    ),
+
     // Liberty Satellite — VECTOR
     // GPX Studio describes Liberty Satellite as a Liberty-derived style with
     // most fill layers removed, transparency added, text colors inverted so

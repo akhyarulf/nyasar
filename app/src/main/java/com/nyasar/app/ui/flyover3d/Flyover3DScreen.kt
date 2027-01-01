@@ -8,10 +8,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color as AndroidColor
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -194,12 +197,8 @@ fun Flyover3DScreen(
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
-            @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = true
-            @Suppress("DEPRECATION")
-            allowUniversalAccessFromFileURLs = true
+            allowFileAccess = false
+            allowContentAccess = false
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
         }
@@ -207,6 +206,15 @@ fun Flyover3DScreen(
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(bridge, "Android")
         webView.webViewClient = object : WebViewClient() {
+            // Aset lokal disajikan lewat origin https (bukan file://) supaya
+            // Web Worker dan fetch MapLibre GL JS berjalan normal.
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                return serveFlyoverAsset(context, request?.url)
+            }
+
             override fun onPageFinished(v: WebView?, url: String?) {
                 val payload = buildPayload(context, track, title)
                 v?.evaluateJavascript(
@@ -216,7 +224,7 @@ fun Flyover3DScreen(
                 )
             }
         }
-        webView.loadUrl("file:///android_asset/flyover3d/index.html")
+        webView.loadUrl(FLYOVER_URL)
     }
 
     BackHandler { if (!exporting) onClose() }
@@ -371,6 +379,35 @@ fun Flyover3DScreen(
     }
 }
 
+private const val FLYOVER_HOST = "appassets.androidplatform.net"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html"
+
+/** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
+private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
+    if (uri == null || uri.host != FLYOVER_HOST) return null
+    val path = uri.path ?: return null
+    if (!path.startsWith("/assets/")) return null
+    val assetPath = path.removePrefix("/assets/")
+    if (assetPath.contains("..")) return null
+    val mime = when {
+        assetPath.endsWith(".html") -> "text/html"
+        assetPath.endsWith(".js") -> "application/javascript"
+        assetPath.endsWith(".css") -> "text/css"
+        assetPath.endsWith(".json") -> "application/json"
+        assetPath.endsWith(".png") -> "image/png"
+        assetPath.endsWith(".jpg") -> "image/jpeg"
+        assetPath.endsWith(".webp") -> "image/webp"
+        else -> "application/octet-stream"
+    }
+    val stream = runCatching { context.assets.open(assetPath) }.getOrNull() ?: return null
+    val encoding = if (mime.startsWith("text/") || mime == "application/javascript" || mime == "application/json") {
+        "utf-8"
+    } else {
+        null
+    }
+    return WebResourceResponse(mime, encoding, stream)
+}
+
 /** Jembatan JS -> Kotlin. Method dipanggil di thread WebView, jadi state
  *  Compose diubah lewat main handler. */
 internal class Flyover3DBridge(
@@ -390,6 +427,11 @@ internal class Flyover3DBridge(
 
     @JavascriptInterface
     fun onFinished() = Unit
+
+    @JavascriptInterface
+    fun onLog(message: String?) {
+        android.util.Log.w("Flyover3D", message.orEmpty())
+    }
 
     @JavascriptInterface
     fun onExportDone() {

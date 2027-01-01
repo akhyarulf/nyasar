@@ -186,13 +186,26 @@ fun Flyover3DScreen(
 
     LaunchedEffect(webView, track) {
         errorMsg = null
-        // Cadangan bila skrip halaman tidak berjalan sama sekali.
+        // Cadangan bila skrip halaman tidak berjalan sama sekali. Bila JS masih
+        // hidup, ambil ringkasan diagnosanya (window.NyasarFlyover.diag) supaya
+        // penyebabnya terbaca langsung di layar.
         val watchdog = Runnable {
             if (!ready && errorMsg == null && track.size >= 2) {
-                errorMsg = context.getString(R.string.flyover_3d_timeout)
+                val fallback = context.getString(R.string.flyover_3d_timeout)
+                errorMsg = fallback
+                webView.evaluateJavascript(
+                    "(window.NyasarFlyover && window.NyasarFlyover.diag) ? window.NyasarFlyover.diag() : 'diag=tidak-ada'"
+                ) { raw ->
+                    val detail = raw.orEmpty().trim()
+                        .removeSurrounding("\"")
+                        .replace("\\\"", "\"")
+                    if (!ready && detail.isNotEmpty() && detail != "null") {
+                        errorMsg = fallback + "\n\n" + detail
+                    }
+                }
             }
         }
-        mainHandler.postDelayed(watchdog, 15000)
+        mainHandler.postDelayed(watchdog, 12000)
         // Dibuat di dalam efek (bukan lewat remember) supaya lint melihat
         // tipe konkret Flyover3DBridge pada addJavascriptInterface.
         val bridge = Flyover3DBridge(
@@ -211,7 +224,9 @@ fun Flyover3DScreen(
             allowFileAccess = false
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = false
-            cacheMode = WebSettings.LOAD_DEFAULT
+            // Aset Flyover ada di APK; jangan pakai cache lama WebView supaya
+            // index.html/maplibre yang baru selalu dipakai setelah update.
+            cacheMode = WebSettings.LOAD_NO_CACHE
         }
         webView.setBackgroundColor(AndroidColor.BLACK)
         webView.webChromeClient = WebChromeClient()
@@ -412,7 +427,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=3"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
@@ -437,7 +452,8 @@ private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse?
     } else {
         null
     }
-    return WebResourceResponse(mime, encoding, stream)
+    val headers = mapOf("Cache-Control" to "no-store")
+    return WebResourceResponse(mime, encoding, 200, "OK", headers, stream)
 }
 
 /** Jembatan JS -> Kotlin. Method dipanggil di thread WebView, jadi state

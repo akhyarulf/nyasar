@@ -141,6 +141,26 @@
     }
   }
 
+  // Ringkasan keadaan untuk diagnosa di layar (dipakai watchdog Kotlin).
+  function diag() {
+    var s = [];
+    s.push('ml=' + (typeof maplibregl !== 'undefined' ? '1' : '0'));
+    s.push('gl=' + (webglOk() ? '1' : '0'));
+    s.push('bridge=' + (window.Android ? '1' : '0'));
+    s.push('ready=' + (st.ready ? '1' : '0'));
+    try {
+      s.push('style=' + (map && map.getStyle() ? '1' : '0'));
+      s.push('loaded=' + (map ? map.loaded() : '?'));
+      if (map && map.getCanvas && map.getCanvas()) {
+        s.push('canvas=' + map.getCanvas().width + 'x' + map.getCanvas().height);
+      }
+    } catch (e) {
+      s.push('ex=' + (e && e.message ? e.message : e));
+    }
+    if (lastErr) s.push('err=' + lastErr);
+    return s.join(' ');
+  }
+
   // Jarak (meter) equirectangular, sama dengan perhitungan di sisi Kotlin.
   function distanceMeters(a, b) {
     var dLat = (b.lat - a.lat) * Math.PI / 180;
@@ -484,20 +504,18 @@
     });
     setTimeout(function () {
       if (st.ready) return;
-      var info = 'Peta belum siap setelah 10 dtk.';
-      try {
-        info += ' style=' + (map && map.getStyle() ? 'ada' : 'kosong');
-        info += ', loaded=' + (map ? map.loaded() : '?');
-      } catch (e) { /* ignore */ }
-      if (lastErr) info += ' | ' + lastErr;
-      if (map && map.getCanvas && map.getCanvas()) {
-        info += ' | canvas=' + map.getCanvas().width + 'x' + map.getCanvas().height;
-      }
-      fail(info);
+      fail('Peta belum siap setelah 10 dtk. ' + diag());
     }, 10000);
   }
 
   window.NyasarFlyover = {
+    diag: function () {
+      try {
+        return diag();
+      } catch (e) {
+        return 'diag-error ' + (e && e.message ? e.message : e);
+      }
+    },
     init: function (payloadJson) {
       try {
         cfg = JSON.parse(payloadJson);

@@ -91,7 +91,11 @@
     sm: null,
     flyoverZoom: 15,
     lead: 100,
-    ahead: 200
+    ahead: 200,
+    idle: false,
+    satOK: false,
+    satErrors: 0,
+    bridgeCalls: []
   };
 
   function $(id) { return document.getElementById(id); }
@@ -99,6 +103,8 @@
   function callAndroid(method, a, b) {
     try {
       if (window.Android && typeof window.Android[method] === 'function') {
+        st.bridgeCalls.push(method);
+        if (st.bridgeCalls.length > 8) st.bridgeCalls.shift();
         if (b === undefined) window.Android[method](a);
         else window.Android[method](a, b);
       }
@@ -148,6 +154,7 @@
     s.push('gl=' + (webglOk() ? '1' : '0'));
     s.push('bridge=' + (window.Android ? '1' : '0'));
     s.push('ready=' + (st.ready ? '1' : '0'));
+    s.push('vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0));
     try {
       s.push('style=' + (map && map.getStyle() ? '1' : '0'));
       s.push('loaded=' + (map ? map.loaded() : '?'));
@@ -157,6 +164,10 @@
     } catch (e) {
       s.push('ex=' + (e && e.message ? e.message : e));
     }
+    s.push('idle=' + (st.idle ? '1' : '0'));
+    s.push('satOK=' + (st.satOK ? '1' : '0'));
+    s.push('satErr=' + st.satErrors);
+    s.push('calls=' + (st.bridgeCalls.join(',') || '-'));
     if (lastErr) s.push('err=' + lastErr);
     return s.join(' ');
   }
@@ -287,8 +298,17 @@
       if (pts[i].lon > maxLon) maxLon = pts[i].lon;
     }
     var bounds = [[minLon, minLat], [maxLon, maxLat]];
+    // Padding proporsional terhadap tinggi peta. Nilai tetap 150/230 px
+    // melebihi tinggi WebView yang pendek (mis. 240 dp) sehingga fitBounds
+    // gagal ("Map cannot fit within canvas") dan kamera tidak pernah pas.
+    var el = map.getContainer();
+    var w = (el && el.clientWidth) || window.innerWidth || 360;
+    var h = (el && el.clientHeight) || window.innerHeight || 640;
+    var top = Math.min(150, Math.round(h * 0.14));
+    var bottom = Math.min(230, Math.round(h * 0.22));
+    var side = Math.min(36, Math.round(w * 0.06));
     map.fitBounds(bounds, {
-      padding: { top: 150, bottom: 230, left: 36, right: 36 },
+      padding: { top: top, bottom: bottom, left: side, right: side },
       pitch: 0,
       bearing: 0,
       duration: duration || 0
@@ -496,12 +516,30 @@
     };
     map.on('style.load', onStyleReady);
     map.on('load', onStyleReady);
+    map.on('idle', function () { st.idle = true; });
+    map.on('data', function (e) {
+      if (e && e.sourceId === 'satellite' && e.tile) {
+        if (e.tile.state === 'loaded') st.satOK = true;
+      }
+    });
     map.on('error', function (e) {
       var msg = e && e.error ? e.error.message : String(e);
       lastErr = msg;
+      if (e && e.sourceId === 'satellite') st.satErrors++;
       if (window.console) console.log('maplibre error', msg);
       callAndroid('onLog', msg);
+      // Kunci MapTiler salah/dibatasi atau jaringan memblokir tile: tampilkan
+      // sebabnya, jangan biarkan layar hitam tanpa penjelasan.
+      if (e && e.sourceId === 'satellite' && st.satErrors >= 3 && !st.satOK) {
+        fail((cfg && cfg.labels && cfg.labels.tiles) || ('Tile satelit gagal dimuat: ' + msg));
+      }
     });
+    // Jaga-jaga bila ukuran WebView berubah setelah halaman dimuat.
+    window.addEventListener('resize', function () { if (map) map.resize(); });
+    window.addEventListener('orientationchange', function () {
+      setTimeout(function () { if (map) map.resize(); }, 300);
+    });
+    setTimeout(function () { if (map) map.resize(); }, 300);
     setTimeout(function () {
       if (st.ready) return;
       fail('Peta belum siap setelah 10 dtk. ' + diag());

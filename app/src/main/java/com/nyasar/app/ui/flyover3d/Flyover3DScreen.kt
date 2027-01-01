@@ -11,6 +11,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -19,7 +20,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -64,7 +64,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -188,23 +190,43 @@ fun Flyover3DScreen(
         errorMsg = null
         // Cadangan bila skrip halaman tidak berjalan sama sekali. Bila JS masih
         // hidup, ambil ringkasan diagnosanya (window.NyasarFlyover.diag) supaya
-        // penyebabnya terbaca langsung di layar.
-        val watchdog = Runnable {
+        // penyebabnya terbaca langsung di layar. Peta yang sudah siap juga
+        // dikenali dari diag() (ready=1) seandainya callback onReady tidak sampai.
+        val diagJs =
+            "(window.NyasarFlyover && window.NyasarFlyover.diag) ? window.NyasarFlyover.diag() : 'diag=tidak-ada'"
+        val probe = Runnable {
             if (!ready && errorMsg == null && track.size >= 2) {
-                val fallback = context.getString(R.string.flyover_3d_timeout)
-                errorMsg = fallback
-                webView.evaluateJavascript(
-                    "(window.NyasarFlyover && window.NyasarFlyover.diag) ? window.NyasarFlyover.diag() : 'diag=tidak-ada'"
-                ) { raw ->
+                webView.evaluateJavascript(diagJs) { raw ->
                     val detail = raw.orEmpty().trim()
                         .removeSurrounding("\"")
                         .replace("\\\"", "\"")
-                    if (!ready && detail.isNotEmpty() && detail != "null") {
-                        errorMsg = fallback + "\n\n" + detail
+                    if (!ready && detail.contains("ready=1")) {
+                        ready = true
+                        errorMsg = null
                     }
                 }
             }
         }
+        val watchdog = Runnable {
+            if (!ready && errorMsg == null && track.size >= 2) {
+                val fallback = context.getString(R.string.flyover_3d_timeout)
+                errorMsg = fallback
+                webView.evaluateJavascript(diagJs) { raw ->
+                    val detail = raw.orEmpty().trim()
+                        .removeSurrounding("\"")
+                        .replace("\\\"", "\"")
+                    if (!ready && detail.isNotEmpty() && detail != "null") {
+                        if (detail.contains("ready=1")) {
+                            ready = true
+                            errorMsg = null
+                        } else {
+                            errorMsg = fallback + "\n\n" + detail
+                        }
+                    }
+                }
+            }
+        }
+        mainHandler.postDelayed(probe, 4000)
         mainHandler.postDelayed(watchdog, 12000)
         // Dibuat di dalam efek (bukan lewat remember) supaya lint melihat
         // tipe konkret Flyover3DBridge pada addJavascriptInterface.
@@ -254,13 +276,35 @@ fun Flyover3DScreen(
         try {
             awaitCancellation()
         } finally {
+            mainHandler.removeCallbacks(probe)
             mainHandler.removeCallbacks(watchdog)
         }
     }
 
-    BackHandler { if (!exporting) onClose() }
+    // Dialog layar penuh: menjamin WebView mendapat ukuran seluruh layar walau
+    // komponen induk hanya setinggi blok peta (mis. peta hero 240 dp).
+    Dialog(
+        onDismissRequest = { if (!exporting) onClose() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val dialogView = LocalView.current
+        DisposableEffect(dialogView) {
+            val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+            val controller = dialogWindow?.let { WindowCompat.getInsetsController(it, dialogView) }
+            controller?.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            dialogWindow?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            onDispose { }
+        }
 
-    Box(modifier.fillMaxSize().background(Color.Black)) {
+        Box(modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { webView },
             modifier = Modifier.fillMaxSize(),
@@ -423,11 +467,12 @@ fun Flyover3DScreen(
                 }
             )
         }
+        }
     }
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=3"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=4"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
@@ -509,6 +554,7 @@ private fun buildPayload(context: Context, track: List<TrackPoint>, title: Strin
         put("elevation", context.getString(R.string.flyover_3d_stat_elevation))
         put("noKey", context.getString(R.string.flyover_3d_no_key))
         put("noTrack", context.getString(R.string.flyover_3d_no_track))
+        put("tiles", context.getString(R.string.flyover_3d_tiles_error))
     }
     return JSONObject().apply {
         put("title", title?.trim().orEmpty())

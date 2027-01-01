@@ -1013,6 +1013,7 @@
     <string name="flyover_3d_record_error">Gagal merekam layar. Coba lagi.</string>
     <string name="flyover_3d_no_key">Kunci MapTiler belum diatur. Isi MAPTILER_API_KEY di local.properties lalu build ulang.</string>
     <string name="flyover_3d_no_track">Rute ini belum punya cukup titik untuk Flyover 3D.</string>
+    <string name="flyover_3d_timeout">Peta belum siap. Periksa koneksi internet dan kunci MapTiler, lalu coba lagi.</string>
     <string name="flyover_3d_stat_distance">Jarak</string>
     <string name="flyover_3d_stat_elevation">Elevasi</string>
     <string name="flyover_export_notif_channel">Ekspor Flyover 3D</string>

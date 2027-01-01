@@ -113,6 +113,34 @@
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+  var lastErr = '';
+
+  function fail(text) {
+    var msg = String(text || 'Error');
+    lastErr = msg;
+    showMessage(msg);
+    callAndroid('onError', msg);
+    if (window.console) console.log('nyasar flyover fail: ' + msg);
+  }
+
+  window.addEventListener('error', function (ev) {
+    if (ev && ev.message) fail('Script: ' + ev.message);
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (ev) {
+    var r = ev && ev.reason;
+    fail('Promise: ' + (r && r.message ? r.message : String(r)));
+  });
+
+  function webglOk() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+    } catch (e) {
+      return false;
+    }
+  }
+
   // Jarak (meter) equirectangular, sama dengan perhitungan di sisi Kotlin.
   function distanceMeters(a, b) {
     var dLat = (b.lat - a.lat) * Math.PI / 180;
@@ -450,9 +478,23 @@
     map.on('load', onStyleReady);
     map.on('error', function (e) {
       var msg = e && e.error ? e.error.message : String(e);
+      lastErr = msg;
       if (window.console) console.log('maplibre error', msg);
       callAndroid('onLog', msg);
     });
+    setTimeout(function () {
+      if (st.ready) return;
+      var info = 'Peta belum siap setelah 10 dtk.';
+      try {
+        info += ' style=' + (map && map.getStyle() ? 'ada' : 'kosong');
+        info += ', loaded=' + (map ? map.loaded() : '?');
+      } catch (e) { /* ignore */ }
+      if (lastErr) info += ' | ' + lastErr;
+      if (map && map.getCanvas && map.getCanvas()) {
+        info += ' | canvas=' + map.getCanvas().width + 'x' + map.getCanvas().height;
+      }
+      fail(info);
+    }, 10000);
   }
 
   window.NyasarFlyover = {
@@ -474,6 +516,16 @@
           callAndroid('onState', false, false);
           return;
         }
+        if (typeof maplibregl === 'undefined') {
+          fail('MapLibre tidak termuat (maplibre-gl.js gagal dimuat).');
+          callAndroid('onState', false, false);
+          return;
+        }
+        if (!webglOk()) {
+          fail('WebGL tidak tersedia di WebView ini.');
+          callAndroid('onState', false, false);
+          return;
+        }
         route = prepareRoute(cfg.points);
         computeCameraParams();
         if (route.hasEle) $('stat-ele-wrap').classList.remove('hidden');
@@ -481,7 +533,8 @@
         startMap();
         window.requestAnimationFrame(frame);
       } catch (err) {
-        showMessage(String(err && err.message ? err.message : err));
+        fail('Init: ' + (err && err.message ? err.message : err));
+        callAndroid('onState', false, false);
       }
     },
     play: function () {

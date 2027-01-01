@@ -70,6 +70,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.awaitCancellation
 import com.nyasar.app.BuildConfig
 import com.nyasar.app.R
 import com.nyasar.app.gpx.model.TrackPoint
@@ -101,6 +102,7 @@ fun Flyover3DScreen(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     var ready by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(1f) }
     var exporting by remember { mutableStateOf(false) }
@@ -183,10 +185,18 @@ fun Flyover3DScreen(
     }
 
     LaunchedEffect(webView, track) {
+        errorMsg = null
+        // Cadangan bila skrip halaman tidak berjalan sama sekali.
+        val watchdog = mainHandler.postDelayed({
+            if (!ready && errorMsg == null && track.size >= 2) {
+                errorMsg = context.getString(R.string.flyover_3d_timeout)
+            }
+        }, 15000)
         // Dibuat di dalam efek (bukan lewat remember) supaya lint melihat
         // tipe konkret Flyover3DBridge pada addJavascriptInterface.
         val bridge = Flyover3DBridge(
-            readyCb = { mainHandler.post { ready = true } },
+            readyCb = { mainHandler.post { ready = true; errorMsg = null } },
+            errorCb = { msg -> mainHandler.post { errorMsg = msg } },
             stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
             exportDoneCb = {
                 mainHandler.post {
@@ -225,6 +235,11 @@ fun Flyover3DScreen(
             }
         }
         webView.loadUrl(FLYOVER_URL)
+        try {
+            awaitCancellation()
+        } finally {
+            mainHandler.removeCallbacks(watchdog)
+        }
     }
 
     BackHandler { if (!exporting) onClose() }
@@ -239,11 +254,27 @@ fun Flyover3DScreen(
             }
         )
 
-        if (!ready && track.size >= 2) {
+        if (!ready && errorMsg == null && track.size >= 2) {
             CircularProgressIndicator(
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )
+        }
+        if (!ready && errorMsg != null) {
+            Surface(
+                shape = RoundedCornerShape(NyasarRadius.card),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = errorMsg.orEmpty(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
         }
         if (track.size < 2) {
             Text(
@@ -412,12 +443,19 @@ private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse?
  *  Compose diubah lewat main handler. */
 internal class Flyover3DBridge(
     private val readyCb: () -> Unit,
+    private val errorCb: (String) -> Unit,
     private val stateCb: (Boolean, Boolean) -> Unit,
     private val exportDoneCb: () -> Unit
 ) {
     @JavascriptInterface
     fun onReady() {
         readyCb()
+    }
+
+    @JavascriptInterface
+    fun onError(message: String?) {
+        android.util.Log.w("Flyover3D", message.orEmpty())
+        errorCb(message.orEmpty())
     }
 
     @JavascriptInterface

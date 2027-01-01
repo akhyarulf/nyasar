@@ -187,11 +187,12 @@ fun Flyover3DScreen(
     LaunchedEffect(webView, track) {
         errorMsg = null
         // Cadangan bila skrip halaman tidak berjalan sama sekali.
-        val watchdog = mainHandler.postDelayed({
+        val watchdog = Runnable {
             if (!ready && errorMsg == null && track.size >= 2) {
                 errorMsg = context.getString(R.string.flyover_3d_timeout)
             }
-        }, 15000)
+        }
+        mainHandler.postDelayed(watchdog, 15000)
         // Dibuat di dalam efek (bukan lewat remember) supaya lint melihat
         // tipe konkret Flyover3DBridge pada addJavascriptInterface.
         val bridge = Flyover3DBridge(

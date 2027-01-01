@@ -119,6 +119,31 @@
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+  // Elevasi terrain (sudah dikali exaggeration) di satu titik, atau 0 bila
+  // DEM belum termuat. Dipakai untuk menaruh kamera di atas permukaan tanah.
+  function terrainElevation(lon, lat, zoom) {
+    try {
+      if (!map || !map.terrain || !map.terrain.getElevationForLngLatZoom) return 0;
+      var e = map.terrain.getElevationForLngLatZoom(new maplibregl.LngLat(lon, lat), zoom);
+      return (typeof e === 'number' && isFinite(e)) ? e : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  // MapLibre GL JS 4.7 punya bug pada mode terrain: jumpTo/easeTo memakai
+  // salinan transform dengan elevasi 0, sehingga di rute pegunungan kamera
+  // dianggap berada di bawah tanah lalu ditekan (pitch/zoom dikecilkan) dan
+  // layar jadi gelap. Setel elevasi di titik tujuan dulu sebelum jumpTo.
+  function flyCamera(lon, lat, zoom, bearing, pitch) {
+    try {
+      if (map.terrain && map.transform) {
+        map.transform.elevation = terrainElevation(lon, lat, zoom);
+      }
+    } catch (err) { /* abaikan */ }
+    map.jumpTo({ center: [lon, lat], zoom: zoom, bearing: bearing, pitch: pitch });
+  }
+
   var lastErr = '';
 
   function fail(text) {
@@ -326,7 +351,7 @@
     st.sm = { lat: start.lat, lon: start.lon, bearing: start.bearing };
     writePartial(0);
     updateHud(0);
-    map.jumpTo({ center: [start.lon, start.lat], zoom: st.flyoverZoom, bearing: start.bearing, pitch: TILT });
+    flyCamera(start.lon, start.lat, st.flyoverZoom, start.bearing, TILT);
   }
 
   function notifyState() {
@@ -394,12 +419,7 @@
       sm.lat += (focus.lat - sm.lat) * kt;
       sm.lon += (focus.lon - sm.lon) * kt;
     }
-    map.jumpTo({
-      center: [sm.lon, sm.lat],
-      zoom: st.flyoverZoom,
-      bearing: sm.bearing,
-      pitch: TILT
-    });
+    flyCamera(sm.lon, sm.lat, st.flyoverZoom, sm.bearing, TILT);
   }
 
   function computeCameraParams() {

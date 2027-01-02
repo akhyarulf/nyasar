@@ -53,7 +53,8 @@
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f1214; }
   ::-webkit-scrollbar { display: none; }
-  #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* fixed + 100vw/100vh: tidak bergantung pada tinggi body/html. */
+  #map { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; }
   #hud {
     position: absolute; top: 14px; left: 64px; right: 12px;
     pointer-events: none; font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -222,9 +223,46 @@
     };
   }
 
+  // Ukuran elemen + dokumen untuk diagnosa.
+  function sizeDiag() {
+    var el = document.getElementById('map');
+    var de = document.documentElement, bd = document.body;
+    var r = (el && el.getBoundingClientRect) ? el.getBoundingClientRect() : null;
+    return 'el=' + (el ? (el.clientWidth + 'x' + el.clientHeight) : 'none') +
+      ' rect=' + (r ? (Math.round(r.width) + 'x' + Math.round(r.height) + '@' + Math.round(r.left) + ',' + Math.round(r.top)) : '-') +
+      ' html=' + (de ? de.clientHeight : '?') + ' body=' + (bd ? bd.clientHeight : '?') +
+      ' vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0) +
+      ' dpr=' + (window.devicePixelRatio || 1);
+  }
+
+  // Di WebView, elemen #map bisa saja setinggi 0 walau viewport punya ukuran
+  // (log: el=470x0 vp=470x980). Bila begitu, kunci ukuran elemen ke ukuran
+  // viewport dengan piksel eksplisit supaya peta dan fitBounds punya kanvas.
+  var forcedSize = false;
+  function ensureContainerPx() {
+    var el = document.getElementById('map');
+    if (!el) return false;
+    var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+    if (vw < MIN_CANVAS_W || vh < MIN_CANVAS_H) return false;
+    var tooSmall = el.clientWidth < MIN_CANVAS_W || el.clientHeight < MIN_CANVAS_H;
+    if (!tooSmall && !forcedSize) return false;
+    jlog('size-fix(' + (tooSmall ? 'kecil' : 'ubah') + ') before ' + sizeDiag());
+    el.style.position = 'fixed';
+    el.style.left = '0';
+    el.style.top = '0';
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.width = vw + 'px';
+    el.style.height = vh + 'px';
+    forcedSize = true;
+    jlog('size-fix after ' + sizeDiag());
+    return true;
+  }
+
   function whenSized(cb) {
     var tries = 0;
     (function check() {
+      ensureContainerPx();
       var s = containerSize();
       if (s.w >= MIN_CANVAS_W && s.h >= MIN_CANVAS_H) {
         jlog('size-ready ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh + ' tries=' + tries);
@@ -232,12 +270,12 @@
         return;
       }
       if (tries >= 100) {
-        jlog('size-timeout ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh);
+        jlog('size-timeout ' + sizeDiag());
         fail('Kanvas belum punya ukuran setelah 5 dtk. ' + diag());
         return;
       }
       if (tries === 0 || tries % 20 === 0) {
-        jlog('wait-size ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh + ' tries=' + tries);
+        jlog('wait-size ' + sizeDiag() + ' tries=' + tries);
       }
       tries++;
       setTimeout(check, 50);
@@ -424,6 +462,7 @@
     s.push('bridge=' + (window.Android ? '1' : '0'));
     s.push('ready=' + (st.ready ? '1' : '0'));
     s.push('vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0));
+    s.push(sizeDiag());
     try {
       s.push('style=' + (map && map.getStyle() ? '1' : '0'));
       s.push('loaded=' + (map ? map.loaded() : '?'));
@@ -904,8 +943,9 @@
     // Jaga-jaga bila ukuran WebView berubah setelah halaman dimuat.
     var onResize = function () {
       if (!map) return;
+      ensureContainerPx();
       try { map.resize(); } catch (e) { /* abaikan */ }
-      jlog('resize size=' + containerSize().w + 'x' + containerSize().h);
+      jlog('resize ' + sizeDiag());
       // Sebelum pemutaran mulai, pasang lagi kamera overview ke ukuran baru.
       if (st.ready && !st.playing && st.playhead === 0 && !st.done) fitOverviewRetry(0);
     };
@@ -962,9 +1002,7 @@
         route = prepareRoute(cfg.points);
         computeCameraParams();
         jlog('init pts=' + cfg.points.length + ' total=' + Math.round(route.total) +
-          ' vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0) +
-          ' el=' + containerSize().w + 'x' + containerSize().h +
-          ' dpr=' + (window.devicePixelRatio || 1) + ' ua=' + String(navigator.userAgent || '').slice(0, 80));
+          ' ' + sizeDiag() + ' ua=' + String(navigator.userAgent || '').slice(0, 80));
         if (route.hasEle) $('stat-ele-wrap').classList.remove('hidden');
         map = null;
         startMap();

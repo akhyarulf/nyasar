@@ -251,7 +251,15 @@ fun Flyover3DScreen(
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
         webView.setBackgroundColor(AndroidColor.BLACK)
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
+                android.util.Log.w(
+                    "Flyover3D",
+                    "console: ${consoleMessage?.message()}"
+                )
+                return super.onConsoleMessage(consoleMessage)
+            }
+        }
         webView.addJavascriptInterface(bridge, "Android")
         webView.webViewClient = object : WebViewClient() {
             // Aset lokal disajikan lewat origin https (bukan file://) supaya
@@ -472,7 +480,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=5"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=6"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {

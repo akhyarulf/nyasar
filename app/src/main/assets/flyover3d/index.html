@@ -3,6 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<script>
+// Beberapa GPU Android (mis. Adreno 5xx di Android 10, issue MapLibre #8920)
+// memberi context WebGL2 tetapi selalu gagal mengompilasi shader
+// "#version 300 es". Akibatnya kanvas kosong tanpa error. Bila terdeteksi,
+// atau halaman dimuat ulang dengan penanda nyasar_gl1, paksa WebGL1.
+(function () {
+  'use strict';
+  var forceGL1 = false;
+  var shaderErr = '';
+  try {
+    forceGL1 = window.sessionStorage && sessionStorage.getItem('nyasar_gl1') === '1';
+  } catch (e) { /* abaikan */ }
+  if (!forceGL1) {
+    try {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl2');
+      if (gl) {
+        var vs = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vs, '#version 300 es\nin vec2 p; void main(){gl_Position=vec4(p,0.0,1.0);}');
+        gl.compileShader(vs);
+        var fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, '#version 300 es\nprecision highp float; out vec4 o; void main(){o=vec4(1.0);}');
+        gl.compileShader(fs);
+        if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+          forceGL1 = true;
+          shaderErr = String(gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || '').slice(0, 120);
+        }
+      }
+    } catch (e) {
+      forceGL1 = true;
+      shaderErr = String(e && e.message ? e.message : e).slice(0, 120);
+    }
+  }
+  window.__nyasarGL = { forceGL1: forceGL1, shaderErr: shaderErr };
+  if (forceGL1) {
+    try {
+      var orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type) {
+        if (type === 'webgl2') return null;
+        return orig.apply(this, arguments);
+      };
+    } catch (e) { /* abaikan */ }
+  }
+})();
+</script>
 <link rel="stylesheet" href="maplibre-gl.css">
 <script src="maplibre-gl.js"></script>
 <style>
@@ -268,6 +313,25 @@
       if (blankStreak === 1) {
         try { map.resize(); map.triggerRepaint(); } catch (e) { /* abaikan */ }
       }
+      // Masih kosong dan belum memakai WebGL1: muat ulang sekali dalam mode
+      // WebGL1. Bila tetap kosong, panel diagnosa yang tampil.
+      if (blankStreak === 2) {
+        var retry = false;
+        try {
+          var forced = window.__nyasarGL && window.__nyasarGL.forceGL1;
+          var reloads = parseInt(sessionStorage.getItem('nyasar_glReload') || '0', 10) || 0;
+          retry = !forced && reloads < 1;
+          if (retry) {
+            sessionStorage.setItem('nyasar_gl1', '1');
+            sessionStorage.setItem('nyasar_glReload', '1');
+          }
+        } catch (e) { /* abaikan */ }
+        if (retry) {
+          showMessage('Menyesuaikan mode grafis…');
+          setTimeout(function () { location.reload(); }, 300);
+          return;
+        }
+      }
       if (blankStreak >= 2) {
         st.blank = true;
         showDiag(true);
@@ -353,6 +417,12 @@
       s.push('ex2=' + (e && e.message ? e.message : e));
     }
     s.push('calls=' + (st.bridgeCalls.join(',') || '-'));
+    try {
+      var g = window.__nyasarGL || {};
+      s.push('gl1=' + (g.forceGL1 ? '1' : '0'));
+      if (g.shaderErr) s.push('glp=' + g.shaderErr);
+      s.push('ua=' + String(navigator.userAgent || '').slice(0, 110));
+    } catch (e) { /* abaikan */ }
     if (lastErr) s.push('err=' + lastErr);
     if (st.consoleErr) s.push('cerr=' + st.consoleErr);
     return s.join(' ');

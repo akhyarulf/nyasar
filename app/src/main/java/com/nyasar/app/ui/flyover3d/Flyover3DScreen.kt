@@ -486,7 +486,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=9"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=10"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {

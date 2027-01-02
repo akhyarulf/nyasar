@@ -147,17 +147,10 @@ fun PublicRouteDetailScreen(
     // Mode 3D: tombol di peta hero membuka peta penuh lalu memiringkan kamera.
     var is3D by remember { mutableStateOf(false) }
     var pending3D by remember { mutableStateOf(false) }
-    // Tombol putar di peta hero: buka peta penuh miring lalu animasikan garis.
-    var pendingPlay by remember { mutableStateOf(false) }
+    // Flyover 3D satelit (layar penuh): dibuka langsung dari tombol putar.
+    var showFlyover3D by remember { mutableStateOf(false) }
     var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
-    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
-    // geser progres, Re-Center, dan overlay statistik.
-    val flyover = remember { com.nyasar.app.ui.components.FlyoverController() }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
-    // Peta penuh ditutup -> Flyover berhenti.
-    LaunchedEffect(mapExpanded) {
-        if (!mapExpanded) flyover.stop()
-    }
 
     // Layer-picker state for the fullscreen map (2026-09 user request):
     // basemap/overlay toggles live in the same app-wide DataStore the other
@@ -424,14 +417,9 @@ fun PublicRouteDetailScreen(
                                     .height(240.dp)
                                     .clickable { mapExpanded = true }
                             )
-                            // Tombol putar — buka peta penuh dalam mode 3D lalu
-                            // animasikan garis rute dari mulai ke finis.
+                            // Tombol putar — buka Flyover 3D satelit layar penuh.
                             com.nyasar.app.ui.components.RouteMapReplayButton(
-                                onClick = {
-                                    pendingPlay = true
-                                    pending3D = true
-                                    mapExpanded = true
-                                },
+                                onClick = { showFlyover3D = true },
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(12.dp)
@@ -985,19 +973,11 @@ fun PublicRouteDetailScreen(
                 myRoutes = myRouteLines,
                 track = ready.track,
                 showTrackEndpoints = true,
-                replayKey = flyover.replayKey,
-                flyover = flyover,
                 onMapReady = { map ->
                     expandedMapInstance = map
                     if (pending3D) {
                         is3D = com.nyasar.app.ui.components.tiltMap3D(map)
                         pending3D = false
-                    }
-                    if (pendingPlay) {
-                        pendingPlay = false
-                        // Mulai Flyover setelah peta siap.
-                        is3D = true
-                        flyover.start()
                     }
                 }
             )
@@ -1022,13 +1002,9 @@ fun PublicRouteDetailScreen(
                     }
                 }
             }
-            if (!flyover.active) {
-                // Tombol putar di peta penuh — memulai Flyover ala Strava.
-                com.nyasar.app.ui.components.RouteMapReplayButton(
-                    onClick = {
-                        is3D = true
-                        flyover.start()
-                    },
+            // Tombol putar di peta penuh — buka Flyover 3D satelit.
+            com.nyasar.app.ui.components.RouteMapReplayButton(
+                    onClick = { showFlyover3D = true },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .navigationBarsPadding()
@@ -1087,15 +1063,18 @@ fun PublicRouteDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                     )
                 }
-            }
-            // Overlay Flyover ala Strava: judul, jarak, elevasi + kontrol.
-            com.nyasar.app.ui.components.FlyoverOverlay(
-                controller = flyover,
+        }
+        }
+    }
+
+    if (showFlyover3D) {
+        (state as? PublicRouteDetailViewModel.State.Ready)?.let { ready ->
+            com.nyasar.app.ui.flyover3d.Flyover3DScreen(
                 track = ready.track,
                 title = ready.route.name,
+                onClose = { showFlyover3D = false },
                 modifier = Modifier.fillMaxSize()
             )
-        }
         }
     }
 

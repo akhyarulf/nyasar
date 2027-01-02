@@ -36,11 +36,15 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +75,8 @@ import kotlinx.coroutines.awaitCancellation
 import com.nyasar.app.BuildConfig
 import com.nyasar.app.R
 import com.nyasar.app.gpx.model.TrackPoint
+import com.nyasar.app.recording.ShareMetric
+import com.nyasar.app.recording.SportType
 import com.nyasar.app.ui.theme.NyasarElevation
 import com.nyasar.app.ui.theme.NyasarRadius
 import com.nyasar.app.ui.theme.RecordAccent
@@ -85,15 +91,17 @@ import kotlin.math.ceil
  * mengikuti kamera miring 60°, plus tombol ekspor MP4 (render frame demi
  * frame lewat [FlyoverMp4Encoder], tanpa izin rekam layar).
  *
- * Dipakai dari [com.nyasar.app.ui.components.FlyoverOverlay] sehingga tersedia
- * di Route Preview, Route publik, dan Activity Detail.
+ * Dibuka langsung dari tombol putar di Route Preview, Route publik, dan
+ * Activity Detail.
  */
 @Composable
 fun Flyover3DScreen(
     track: List<TrackPoint>,
     title: String?,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sportType: SportType? = null,
+    speedUnit: String = "kmh"
 ) {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
@@ -101,6 +109,8 @@ fun Flyover3DScreen(
     var ready by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    var statsVisible by remember { mutableStateOf(true) }
     var speed by remember { mutableStateOf(1f) }
     var exporting by remember { mutableStateOf(false) }
     var exportProgress by remember { mutableStateOf(0) }
@@ -228,6 +238,9 @@ fun Flyover3DScreen(
             readyCb = { mainHandler.post { ready = true; errorMsg = null } },
             errorCb = { msg -> mainHandler.post { errorMsg = msg } },
             stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
+            progressCb = { fraction ->
+                mainHandler.post { progress = fraction.coerceIn(0f, 1f) }
+            },
             exportStartCb = { w, h, fps ->
                 mainHandler.post {
                     if (!exporting || encoderRef[0] != null) return@post
@@ -314,7 +327,7 @@ fun Flyover3DScreen(
 
             override fun onPageFinished(v: WebView?, url: String?) {
                 Log.i("Flyover3D", "page finished: $url (pts=${track.size})")
-                val payload = buildPayload(context, track, title)
+                val payload = buildPayload(context, track, title, sportType, speedUnit)
                 v?.evaluateJavascript(
                     "window.NyasarFlyover && window.NyasarFlyover.init(" +
                         JSONObject.quote(payload) + ")",
@@ -428,81 +441,124 @@ fun Flyover3DScreen(
                     .padding(horizontal = 12.dp, vertical = 12.dp)
                     .fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(start = 4.dp, end = 8.dp)
+                Column(
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp)
                 ) {
-                    IconButton(onClick = {
-                        webView.evaluateJavascript(
-                            "window.NyasarFlyover && window.NyasarFlyover.toggle()", null
-                        )
-                    }) {
-                        Icon(
-                            imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(
-                                if (playing) R.string.flyover_pause_cd else R.string.flyover_play_cd
-                            ),
-                            tint = RecordAccent
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(NyasarRadius.pill),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.clickable {
-                            speed = when (speed) {
-                                1f -> 2f
-                                2f -> 4f
-                                else -> 1f
-                            }
-                            webView.evaluateJavascript(
-                                "window.NyasarFlyover && window.NyasarFlyover.setSpeed(${speed.toInt()})",
-                                null
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp)
                     ) {
-                        Text(
-                            text = "${speed.toInt()}x",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = {
-                        if (BuildConfig.MAPTILER_API_KEY.isBlank()) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.flyover_3d_no_key),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        } else {
-                            val out = newOutputFile(context)
-                            exportOutRef[0] = out
-                            exportProgress = 0
-                            exporting = true
-                            val timeout = Runnable {
-                                Log.w("Flyover3D", "ekspor timeout")
-                                encoderRef[0]?.abort()
-                                finishExport(false, null)
-                            }
-                            exportTimeoutRef[0] = timeout
-                            mainHandler.postDelayed(timeout, 480_000L)
+                        IconButton(onClick = {
                             webView.evaluateJavascript(
-                                "window.NyasarFlyover && window.NyasarFlyover.startExport()",
-                                null
+                                "window.NyasarFlyover && window.NyasarFlyover.toggle()", null
+                            )
+                        }) {
+                            Icon(
+                                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (playing) R.string.flyover_pause_cd else R.string.flyover_play_cd
+                                ),
+                                tint = RecordAccent
                             )
                         }
-                    }) {
-                        Icon(
-                            Icons.Outlined.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.flyover_3d_export))
+                        Surface(
+                            shape = RoundedCornerShape(NyasarRadius.pill),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.clickable {
+                                speed = when (speed) {
+                                    1f -> 2f
+                                    2f -> 4f
+                                    else -> 1f
+                                }
+                                webView.evaluateJavascript(
+                                    "window.NyasarFlyover && window.NyasarFlyover.setSpeed(${speed.toInt()})",
+                                    null
+                                )
+                            }
+                        ) {
+                            Text(
+                                text = "${speed.toInt()}x",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = {
+                            statsVisible = !statsVisible
+                            webView.evaluateJavascript(
+                                "window.NyasarFlyover && window.NyasarFlyover.setHudVisible(${statsVisible})",
+                                null
+                            )
+                        }) {
+                            Icon(
+                                imageVector = if (statsVisible) {
+                                    Icons.Outlined.Visibility
+                                } else {
+                                    Icons.Outlined.VisibilityOff
+                                },
+                                contentDescription = stringResource(R.string.flyover_stats_toggle_cd),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(onClick = {
+                            webView.evaluateJavascript(
+                                "window.NyasarFlyover && window.NyasarFlyover.reCenter()", null
+                            )
+                        }) {
+                            Icon(
+                                imageVector = Icons.Outlined.MyLocation,
+                                contentDescription = stringResource(R.string.flyover_recenter_cd),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(onClick = {
+                            if (BuildConfig.MAPTILER_API_KEY.isBlank()) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.flyover_3d_no_key),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                val out = newOutputFile(context)
+                                exportOutRef[0] = out
+                                exportProgress = 0
+                                exporting = true
+                                val timeout = Runnable {
+                                    Log.w("Flyover3D", "ekspor timeout")
+                                    encoderRef[0]?.abort()
+                                    finishExport(false, null)
+                                }
+                                exportTimeoutRef[0] = timeout
+                                mainHandler.postDelayed(timeout, 480_000L)
+                                webView.evaluateJavascript(
+                                    "window.NyasarFlyover && window.NyasarFlyover.startExport()",
+                                    null
+                                )
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = stringResource(R.string.flyover_3d_export),
+                                tint = RecordAccent
+                            )
+                        }
                     }
+                    Slider(
+                        value = progress,
+                        onValueChange = { value ->
+                            progress = value
+                            webView.evaluateJavascript(
+                                "window.NyasarFlyover && window.NyasarFlyover.seek($value)", null
+                            )
+                        },
+                        valueRange = 0f..1f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp)
+                    )
                 }
             }
         }
@@ -571,7 +627,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=14"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=15"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
@@ -606,6 +662,7 @@ internal class Flyover3DBridge(
     private val readyCb: () -> Unit,
     private val errorCb: (String) -> Unit,
     private val stateCb: (Boolean, Boolean) -> Unit,
+    private val progressCb: (Float) -> Unit,
     private val exportStartCb: (Int, Int, Int) -> Unit,
     private val exportFrameCb: (String) -> Unit,
     private val exportEndCb: () -> Unit,
@@ -632,6 +689,11 @@ internal class Flyover3DBridge(
 
     @JavascriptInterface
     fun onFinished() = Unit
+
+    @JavascriptInterface
+    fun onProgress(fraction: Double) {
+        progressCb(fraction.toFloat())
+    }
 
     @JavascriptInterface
     fun onLog(message: String?) {
@@ -673,7 +735,13 @@ private fun newOutputFile(context: Context): File {
     return File(dir, "flyover_${System.currentTimeMillis()}.mp4")
 }
 
-private fun buildPayload(context: Context, track: List<TrackPoint>, title: String?): String {
+private fun buildPayload(
+    context: Context,
+    track: List<TrackPoint>,
+    title: String?,
+    sportType: SportType?,
+    speedUnit: String
+): String {
     val points = JSONArray()
     val n = track.size
     if (n > 0) {
@@ -683,9 +751,24 @@ private fun buildPayload(context: Context, track: List<TrackPoint>, title: Strin
         }
         if ((n - 1) % step != 0) points.put(pointArray(track[n - 1]))
     }
+    val metricKind = when (sportType?.primaryMetric) {
+        ShareMetric.PACE -> "pace"
+        ShareMetric.SPEED -> "speed"
+        ShareMetric.SWIM_PACE -> "swim"
+        ShareMetric.ROW_PACE -> "row"
+        else -> null
+    }
+    val metricLabel = when (sportType?.primaryMetric) {
+        ShareMetric.PACE -> context.getString(R.string.share_stat_pace)
+        ShareMetric.SPEED -> context.getString(R.string.share_stat_speed)
+        ShareMetric.SWIM_PACE -> context.getString(R.string.share_stat_pace_100m)
+        ShareMetric.ROW_PACE -> context.getString(R.string.share_stat_pace_500m)
+        else -> ""
+    }
     val labels = JSONObject().apply {
         put("distance", context.getString(R.string.flyover_3d_stat_distance))
         put("elevation", context.getString(R.string.flyover_3d_stat_elevation))
+        put("metric", metricLabel)
         put("noKey", context.getString(R.string.flyover_3d_no_key))
         put("noTrack", context.getString(R.string.flyover_3d_no_track))
         put("tiles", context.getString(R.string.flyover_3d_tiles_error))
@@ -694,6 +777,8 @@ private fun buildPayload(context: Context, track: List<TrackPoint>, title: Strin
         put("title", title?.trim().orEmpty())
         put("maptilerKey", BuildConfig.MAPTILER_API_KEY)
         put("accent", "#FF6B2C")
+        put("metricKind", metricKind ?: JSONObject.NULL)
+        put("speedUnit", speedUnit)
         put("points", points)
         put("labels", labels)
     }.toString()
@@ -703,6 +788,7 @@ private fun pointArray(p: TrackPoint): JSONArray = JSONArray().apply {
     put(p.lat)
     put(p.lon)
     put(p.elevationM ?: JSONObject.NULL)
+    put(p.timestampEpochMs ?: JSONObject.NULL)
 }
 
 private fun shareVideo(context: Context, file: File, title: String?) {

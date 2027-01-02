@@ -110,6 +110,10 @@
 <div id="hud" class="hidden">
   <div id="hud-title"></div>
   <div id="hud-stats">
+    <div class="stat hidden" id="stat-pace-wrap">
+      <div class="val" id="stat-pace">-</div>
+      <div class="lbl" id="lbl-pace"></div>
+    </div>
     <div class="stat">
       <div class="val" id="stat-dist">0.00 km</div>
       <div class="lbl" id="lbl-dist"></div>
@@ -169,6 +173,8 @@
     lastRenderAt: 0,
     lost: false,
     blank: false,
+    hudVisible: true,
+    lastProgSent: -1,
     consoleErr: '',
     bridgeCalls: []
   };
@@ -546,7 +552,12 @@
     var pts = [];
     for (var i = 0; i < points.length; i++) {
       var p = points[i];
-      pts.push({ lat: p[0], lon: p[1], ele: (p[2] === null || p[2] === undefined) ? null : p[2] });
+      pts.push({
+        lat: p[0],
+        lon: p[1],
+        ele: (p[2] === null || p[2] === undefined) ? null : p[2],
+        ts: (p[3] === null || p[3] === undefined) ? null : p[3]
+      });
     }
     var cum = [0];
     for (var j = 1; j < pts.length; j++) {
@@ -564,8 +575,35 @@
         gain[k] = gain[k - 1];
       }
     }
+    // Kecepatan waktu nyata (jendela 10 dtk), sama dengan FlyoverStatsCard.
+    var speeds = new Array(pts.length);
+    var valid = [];
+    for (var s = 0; s < pts.length; s++) {
+      speeds[s] = NaN;
+      if (pts[s].ts !== null) valid.push(s);
+    }
+    if (valid.length >= 2) {
+      var vj = 0;
+      for (var vk = 0; vk < valid.length; vk++) {
+        var ii = valid[vk];
+        var t = pts[ii].ts;
+        while (vj < vk - 1 && t - pts[valid[vj + 1]].ts >= 10000) vj++;
+        if (vj < vk) {
+          var t0 = pts[valid[vj]].ts;
+          var dt = t - t0;
+          var dd = cum[ii] - cum[valid[vj]];
+          if (dt >= 1000 && dd > 0) {
+            speeds[ii] = (dd / 1000) / (dt / 3600000);
+          }
+        }
+      }
+    }
+    var hasSpeed = speeds.some(function (v) { return !isNaN(v); });
     var hasEle = pts.some(function (q) { return q.ele !== null; });
-    return { pts: pts, cum: cum, gain: gain, total: cum[cum.length - 1], hasEle: hasEle };
+    return {
+      pts: pts, cum: cum, gain: gain, speeds: speeds, hasSpeed: hasSpeed,
+      total: cum[cum.length - 1], hasEle: hasEle
+    };
   }
 
   function pointAt(dist) {
@@ -632,10 +670,66 @@
     }
   }
 
+  function speedAt(dist) {
+    var n = route.pts.length;
+    if (!route.hasSpeed || n === 0) return null;
+    var idx = 0;
+    while (idx < n - 1 && route.cum[idx] < dist) idx++;
+    for (var step = 0; step <= 80; step++) {
+      var back = idx - step;
+      if (back >= 0) {
+        var v = route.speeds[back];
+        if (!isNaN(v)) return v;
+      }
+      var fwd = idx + step;
+      if (step > 0 && fwd < n) {
+        var v2 = route.speeds[fwd];
+        if (!isNaN(v2)) return v2;
+      }
+    }
+    return null;
+  }
+
+  // Format pace/speed sesuai jenis olahraga dan satuan, sama dengan
+  // formatFlyoverSpeed di sisi Kotlin.
+  function formatMetric(speedKmh) {
+    if (speedKmh === null || speedKmh === undefined || !(speedKmh > 0)) return '-';
+    var kind = (cfg && cfg.metricKind) || '';
+    var unit = (cfg && cfg.speedUnit) || 'kmh';
+    var isMph = unit === 'mph';
+    if (kind === 'speed') {
+      var v = isMph ? speedKmh * 0.621371192 : speedKmh;
+      return v.toFixed(1) + ' ' + (isMph ? 'mph' : 'km/h');
+    }
+    if (kind === 'pace') {
+      var u = isMph ? speedKmh * 0.621371192 : speedKmh;
+      var mp = 60 / u;
+      var m = Math.floor(mp);
+      var s = Math.floor((mp - m) * 60);
+      return m + ':' + (s < 10 ? '0' + s : String(s)) + ' ' + (isMph ? '/mi' : '/km');
+    }
+    var meters = kind === 'swim' ? 100 : (kind === 'row' ? 500 : 0);
+    if (!meters) return '-';
+    var sec = meters / (speedKmh * 1000 / 3600);
+    if (!isFinite(sec) || sec > 99 * 60) return '-';
+    var mm = Math.floor(sec / 60);
+    var ss = Math.floor(sec - mm * 60);
+    return mm + ':' + (ss < 10 ? '0' + ss : String(ss)) + ' /' + meters + 'm';
+  }
+
+  function showMetricStat() {
+    return !!(cfg && cfg.metricKind && route && route.hasSpeed);
+  }
+
   function updateHud(dist) {
-    $('stat-dist').textContent = (dist / 1000).toFixed(2) + ' km';
+    var isMph = ((cfg && cfg.speedUnit) || 'kmh') === 'mph';
+    var d = isMph ? (dist / 1000) * 0.621371192 : (dist / 1000);
+    $('stat-dist').textContent = d.toFixed(2) + ' ' + (isMph ? 'mi' : 'km');
     if (route.hasEle) {
       $('stat-ele').textContent = '+' + Math.round(gainAt(dist)) + ' m';
+    }
+    if (showMetricStat()) {
+      $('stat-pace').textContent = formatMetric(speedAt(dist));
     }
   }
 
@@ -775,10 +869,43 @@
     writePartial(0);
     updateHud(0);
     flyCamera(start.lon, start.lat, st.flyoverZoom, start.bearing, TILT);
+    notifyProgress(true);
   }
 
   function notifyState() {
     callAndroid('onState', !!st.playing, !!st.done);
+  }
+
+  // Kirim posisi bilah geser ke Kotlin (dibatasi supaya bridge tidak banjir).
+  function notifyProgress(force) {
+    var f = st.duration > 0 ? clamp(st.playhead / st.duration, 0, 1) : 0;
+    if (force || st.lastProgSent < 0 || Math.abs(f - st.lastProgSent) >= 0.003) {
+      st.lastProgSent = f;
+      callAndroid('onProgress', f);
+    }
+  }
+
+  function setMapInteraction(on) {
+    if (!map) return;
+    try {
+      if (on) {
+        map.dragPan.enable();
+        map.scrollZoom.enable();
+        map.boxZoom.enable();
+        map.dragRotate.enable();
+        map.keyboard.enable();
+        map.doubleClickZoom.enable();
+        map.touchZoomRotate.enable();
+      } else {
+        map.dragPan.disable();
+        map.scrollZoom.disable();
+        map.boxZoom.disable();
+        map.dragRotate.disable();
+        map.keyboard.disable();
+        map.doubleClickZoom.disable();
+        map.touchZoomRotate.disable();
+      }
+    } catch (e) { /* abaikan */ }
   }
 
   function startOutro() {
@@ -786,6 +913,7 @@
     if (st.outro) return;
     st.outro = true;
     notifyState();
+    notifyProgress(true);
     fitOverviewRetry(1600);
     st.outroTimer = setTimeout(function () {
       st.outroTimer = null;
@@ -919,6 +1047,7 @@
   // HUD DOM (judul, jarak, elevasi, atribusi) tidak ikut di kanvas WebGL,
   // jadi digambar ulang di kanvas ekspor dengan posisi dan gaya yang sama.
   function drawExportHud(ctx, ew, eh, dist) {
+    if (!st.hudVisible) return;
     var vw = window.innerWidth || ew;
     var s = ew / vw;
     var labels = (cfg && cfg.labels) || {};
@@ -944,37 +1073,44 @@
       y += 40 * s;
     }
     var statY = y;
-    var distText = (dist / 1000).toFixed(2) + ' km';
-    var eleText = '+' + Math.round(gainAt(dist)) + ' m';
+    var isMph = ((cfg && cfg.speedUnit) || 'kmh') === 'mph';
+    var dKm = isMph ? (dist / 1000) * 0.621371192 : (dist / 1000);
+    var stats = [];
+    if (showMetricStat()) {
+      stats.push({ val: formatMetric(speedAt(dist)), lbl: labels.metric || '' });
+    }
+    stats.push({
+      val: dKm.toFixed(2) + ' ' + (isMph ? 'mi' : 'km'),
+      lbl: labels.distance || 'Jarak'
+    });
+    if (route.hasEle) {
+      stats.push({ val: '+' + Math.round(gainAt(dist)) + ' m', lbl: labels.elevation || 'Elevasi' });
+    }
     var big = '700 ' + (20 * s) + 'px Roboto, sans-serif';
     var small = '500 ' + (11 * s) + 'px Roboto, sans-serif';
     ctx.font = big;
-    var w1 = ctx.measureText(distText).width;
-    var w2 = 0;
-    if (route.hasEle) {
+    var gap = 18 * s;
+    var widths = [];
+    for (var wi = 0; wi < stats.length; wi++) {
       ctx.font = big;
-      w2 = ctx.measureText(eleText).width;
+      widths.push(ctx.measureText(stats[wi].val).width);
     }
     var innerPad = 14 * s;
-    var boxW = innerPad * 2 + w1 + (route.hasEle ? (18 * s + w2) : 0);
+    var boxW = innerPad * 2;
+    for (var wj = 0; wj < widths.length; wj++) boxW += widths[wj] + (wj > 0 ? gap : 0);
     var boxH = 52 * s;
     roundRectPath(ctx, x, statY, boxW, boxH, 14 * s);
     ctx.fillStyle = 'rgba(18,22,24,0.72)';
     ctx.fill();
-    ctx.font = big;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(distText, x + innerPad, statY + 8 * s);
-    ctx.font = small;
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.fillText(labels.distance || 'Jarak', x + innerPad, statY + 32 * s);
-    if (route.hasEle) {
-      var x2 = x + innerPad + w1 + 18 * s;
+    var sx = x + innerPad;
+    for (var si = 0; si < stats.length; si++) {
       ctx.font = big;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(eleText, x2, statY + 8 * s);
+      ctx.fillText(stats[si].val, sx, statY + 8 * s);
       ctx.font = small;
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
-      ctx.fillText(labels.elevation || 'Elevasi', x2, statY + 32 * s);
+      ctx.fillText(stats[si].lbl, sx, statY + 32 * s);
+      sx += widths[si] + gap;
     }
     ctx.font = '500 ' + (10 * s) + 'px Roboto, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -984,6 +1120,7 @@
   function exportFail(msg) {
     st.exporting = false;
     $('block').style.display = 'none';
+    setMapInteraction(true);
     jlog('export gagal: ' + msg);
     callAndroid('onExportError', String(msg));
   }
@@ -1019,6 +1156,10 @@
       if (idx >= totalFrames) {
         jlog('export-frames selesai frame=' + idx);
         callAndroid('onExportEnd');
+        resetPlayback();
+        setMapInteraction(true);
+        notifyState();
+        notifyProgress(true);
         return;
       }
       var t = Math.min(totalMs, idx / EXPORT_FPS * 1000);
@@ -1107,6 +1248,7 @@
       return;
     }
     applyCameraAt(st.playhead, dt);
+    notifyProgress(false);
   }
 
   function computeCameraParams() {
@@ -1349,6 +1491,11 @@
         jlog('init pts=' + cfg.points.length + ' total=' + Math.round(route.total) +
           ' ' + sizeDiag() + ' ua=' + String(navigator.userAgent || '').slice(0, 80));
         if (route.hasEle) $('stat-ele-wrap').classList.remove('hidden');
+        if (showMetricStat()) {
+          $('lbl-pace').textContent = (cfg.labels && cfg.labels.metric) || '';
+          $('stat-pace').textContent = formatMetric(speedAt(0));
+          $('stat-pace-wrap').classList.remove('hidden');
+        }
         map = null;
         startMap();
         window.requestAnimationFrame(frame);
@@ -1409,15 +1556,7 @@
       st.playing = false;
       st.speed = 1;
       $('block').style.display = 'block';
-      if (map) {
-        map.dragPan.disable();
-        map.scrollZoom.disable();
-        map.boxZoom.disable();
-        map.dragRotate.disable();
-        map.keyboard.disable();
-        map.doubleClickZoom.disable();
-        map.touchZoomRotate.disable();
-      }
+      setMapInteraction(false);
       resetPlayback();
       jlog('export-preload mulai');
       showMessage('Memuat peta 3D… 0%');
@@ -1428,6 +1567,7 @@
         if (!ok) {
           st.exporting = false;
           $('block').style.display = 'none';
+          setMapInteraction(true);
           callAndroid('onExportError', 'preload_gagal');
           return;
         }
@@ -1445,7 +1585,46 @@
       if (st.outroTimer) { clearTimeout(st.outroTimer); st.outroTimer = null; }
       st.outro = false;
       st.done = false;
+      setMapInteraction(true);
+      resetPlayback();
       notifyState();
+    },
+    seek: function (fraction) {
+      if (!st.ready || st.exporting) return;
+      var f = clamp(Number(fraction) || 0, 0, 1);
+      st.wantPlay = false;
+      if (st.waitingTiles) {
+        st.waitingTiles = false;
+        preloadToken++;
+        hideMessage();
+      }
+      if (st.outroTimer) { clearTimeout(st.outroTimer); st.outroTimer = null; }
+      st.playing = false;
+      st.outro = false;
+      st.done = f >= 0.999;
+      st.snap = true;
+      st.slow = false;
+      st.slowSince = 0;
+      st.notReadySince = 0;
+      st.lastSlowEnd = 0;
+      st.rate = 1;
+      st.playhead = f * st.duration;
+      st.lastTs = 0;
+      applyCameraAt(st.playhead, 0.016);
+      try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
+      notifyProgress(true);
+      notifyState();
+    },
+    reCenter: function () {
+      if (!st.ready || st.exporting) return;
+      st.snap = true;
+      applyCameraAt(st.playhead, 0.016);
+      try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
+    },
+    setHudVisible: function (visible) {
+      st.hudVisible = !!visible;
+      var el = $('hud');
+      if (el) el.classList.toggle('hidden', !st.hudVisible);
     }
   };
 })();

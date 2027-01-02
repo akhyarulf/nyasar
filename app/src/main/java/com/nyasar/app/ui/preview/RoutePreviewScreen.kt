@@ -185,14 +185,17 @@ fun RoutePreviewScreen(
     // ---------------------------------------------------------------------------
     var mapExpanded by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = mapExpanded) { mapExpanded = false }
-    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
-    // geser progres, Re-Center, dan overlay statistik.
-    val flyover = remember { com.nyasar.app.ui.components.FlyoverController() }
-    // Tombol putar di peta ringkas membuka peta penuh lalu memulai Flyover.
-    var pendingPlay by remember { mutableStateOf(false) }
-    // Peta penuh ditutup -> Flyover berhenti.
-    LaunchedEffect(mapExpanded) {
-        if (!mapExpanded) flyover.stop()
+    // Flyover 3D satelit (layar penuh): dibuka langsung dari tombol putar.
+    var showFlyover3D by remember { mutableStateOf(false) }
+    if (showFlyover3D) {
+        com.nyasar.app.ui.flyover3d.Flyover3DScreen(
+            track = state.track,
+            title = displayRouteName(state.name).ifBlank {
+                stringResource(R.string.default_route_name)
+            },
+            onClose = { showFlyover3D = false },
+            modifier = Modifier.fillMaxSize()
+        )
     }
     // Mode 3D: kamera miring + bangunan 3D.
     var is3D by remember { mutableStateOf(false) }
@@ -501,12 +504,9 @@ fun RoutePreviewScreen(
                 )
             }
 
-            // Tombol putar — buka Flyover layar penuh ala Strava.
+            // Tombol putar — buka Flyover 3D satelit layar penuh.
             com.nyasar.app.ui.components.RouteMapReplayButton(
-                onClick = {
-                    pendingPlay = true
-                    mapExpanded = true
-                },
+                onClick = { showFlyover3D = true },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp)
@@ -794,8 +794,6 @@ fun RoutePreviewScreen(
                 myRoutes = myRouteLines,
                 offlineAreas = if (offlineOverlayEnabled) offlineAreas else emptyList(),
                 activeRouteId = routeId,
-                replayKey = flyover.replayKey,
-                flyover = flyover,
                 track = state.track,
                 // Start/finish dots (the static browse preview has them, this
                 // live map didn't — so the blue line had no direction).
@@ -815,11 +813,6 @@ fun RoutePreviewScreen(
                     // full-screen opens where the user was looking.
                     fullscreenStartCamera?.let { keep ->
                         map.moveCamera(CameraUpdateFactory.newCameraPosition(keep))
-                    }
-                    if (pendingPlay) {
-                        pendingPlay = false
-                        is3D = true
-                        flyover.start()
                     }
                 },
                 onBearingChanged = { mapBearing = it },
@@ -869,8 +862,7 @@ fun RoutePreviewScreen(
             // --- Same right-side control set as the collapsed map, minus the
             // --- expand launcher (already full-screen). Controls lift above
             // --- the floating elevation card so nothing hides behind it.
-            if (!flyover.active) {
-                Column(
+            Column(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 16.dp)
@@ -902,12 +894,9 @@ fun RoutePreviewScreen(
                     )
                 }
 
-                // Tombol putar di peta penuh — memulai Flyover ala Strava.
+                // Tombol putar di peta penuh — buka Flyover 3D satelit.
                 com.nyasar.app.ui.components.RouteMapReplayButton(
-                    onClick = {
-                        is3D = true
-                        flyover.start()
-                    },
+                    onClick = { showFlyover3D = true },
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .navigationBarsPadding()
@@ -934,17 +923,6 @@ fun RoutePreviewScreen(
                         }
                     }
                 }
-            }
-
-            // Overlay Flyover ala Strava: judul, jarak, elevasi + kontrol.
-            com.nyasar.app.ui.components.FlyoverOverlay(
-                controller = flyover,
-                track = state.track,
-                title = displayRouteName(state.name).ifBlank {
-                    stringResource(R.string.default_route_name)
-                },
-                modifier = Modifier.fillMaxSize()
-            )
         }
     }
 

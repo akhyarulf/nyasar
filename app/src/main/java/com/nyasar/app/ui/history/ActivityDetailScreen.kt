@@ -171,20 +171,13 @@ fun ActivityDetailScreen(
     // Full-screen map state + fit padding (browse-detail parity). Declared
     // here (screen scope) so the overlay can draw over the whole Scaffold.
     var activityMapExpanded by remember { mutableStateOf(false) }
-    // Flyover ala Strava (peta penuh 3D): kontrol putar/jeda, kecepatan,
-    // geser progres, Re-Center, dan overlay statistik.
-    val activityFlyover = remember { com.nyasar.app.ui.components.FlyoverController() }
-    // Tombol putar di peta hero membuka peta penuh lalu memulai Flyover.
-    var activityPendingPlay by remember { mutableStateOf(false) }
+    // Flyover 3D satelit (layar penuh): dibuka langsung dari tombol putar.
+    var showFlyover3D by remember { mutableStateOf(false) }
     // Mode 3D (peta penuh) + instance peta penuh untuk tombol miring.
     var is3D by remember { mutableStateOf(false) }
     var expandedMapInstance by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     androidx.activity.compose.BackHandler(enabled = activityMapExpanded) {
         activityMapExpanded = false
-    }
-    // Peta penuh ditutup -> Flyover berhenti.
-    LaunchedEffect(activityMapExpanded) {
-        if (!activityMapExpanded) activityFlyover.stop()
     }
     val activityFitPaddingPx = with(androidx.compose.ui.platform.LocalDensity.current) {
         72.dp.toPx()
@@ -202,6 +195,17 @@ fun ActivityDetailScreen(
         settingsRepository.settings.map { it.speedUnit }
     }
     val speedUnit by speedUnitFlow.collectAsState(initial = "kmh")
+
+    if (showFlyover3D && state.activity != null) {
+        com.nyasar.app.ui.flyover3d.Flyover3DScreen(
+            track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
+            title = state.activity?.name,
+            sportType = com.nyasar.app.recording.SportType.fromString(state.activity?.sportType ?: ""),
+            speedUnit = speedUnit,
+            onClose = { showFlyover3D = false },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 
     // Data-section "Waypoint" toggle (picker sheet) — local read-only
     // collect (no VM changes); this screen is a private-instance viewer, so
@@ -369,7 +373,7 @@ fun ActivityDetailScreen(
                             speedUnit = speedUnit,
                             waypointsVisible = waypointsVisible,
                             onExpandMap = { activityMapExpanded = true },
-                            onPlayFlyover = { activityPendingPlay = true; activityMapExpanded = true },
+                            onPlayFlyover = { showFlyover3D = true },
                             backtrackEnabled = backtrackEnabled,
                             onStartBacktrack = onStartBacktrack,
                             scrollState = detailScrollState
@@ -399,15 +403,8 @@ fun ActivityDetailScreen(
                                     userWaypoints = state.waypointsDuringActivity,
                                     waypointsVisible = waypointsVisible,
                                     showTrackEndpoints = true,
-                                    replayKey = activityFlyover.replayKey,
-                                    flyover = activityFlyover,
                                     onMapReady = { map ->
                                         expandedMapInstance = map
-                                        if (activityPendingPlay) {
-                                            activityPendingPlay = false
-                                            is3D = true
-                                            activityFlyover.start()
-                                        }
                                     }
                                 )
                                 Surface(
@@ -428,13 +425,9 @@ fun ActivityDetailScreen(
                                         )
                                     }
                                 }
-                                if (!activityFlyover.active) {
-                                    // Tombol putar — memulai Flyover ala Strava.
-                                    com.nyasar.app.ui.components.RouteMapReplayButton(
-                                        onClick = {
-                                            is3D = true
-                                            activityFlyover.start()
-                                        },
+                                // Tombol putar — buka Flyover 3D satelit.
+                                com.nyasar.app.ui.components.RouteMapReplayButton(
+                                        onClick = { showFlyover3D = true },
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
                                             .navigationBarsPadding()
@@ -471,17 +464,6 @@ fun ActivityDetailScreen(
                                             }
                                         }
                                     }
-                                }
-                                // Overlay Flyover ala Strava: judul, pace/speed,
-                                // jarak, elevasi + bilah kontrol di bawah.
-                                com.nyasar.app.ui.components.FlyoverOverlay(
-                                    controller = activityFlyover,
-                                    track = if (state.plannedTrack.isNotEmpty()) state.plannedTrack else state.actualTrack,
-                                    title = activity.name,
-                                    sportType = com.nyasar.app.recording.SportType.fromString(activity.sportType),
-                                    speedUnit = speedUnit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
                             }
                         }
                     }

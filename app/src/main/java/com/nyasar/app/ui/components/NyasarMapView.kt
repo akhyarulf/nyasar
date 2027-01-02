@@ -1255,13 +1255,28 @@ fun NyasarMapView(
         val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
             mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
         }
-        val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
-            map.getStyle { s -> if (cont.isActive) cont.resume(s) }
-        } ?: return@LaunchedEffect
-        // Sumber garis belum dipasang: tunggu pemanggilan ulang berikutnya.
-        if (style.getSourceAs<GeoJsonSource>(SOURCE_TRACK) == null) return@LaunchedEffect
+        // Tunggu gaya peta + sumber garis siap. getStyle() tidak selalu
+        // memanggil balik bila gaya belum termuat (mis. layar Flyover 3D yang
+        // langsung memutar saat dibuka), jadi periksa map.style berkala.
+        var style: org.maplibre.android.maps.Style? = null
+        var tries = 0
+        while (tries < 50) {
+            val s = map.style
+            if (s != null && s.getSourceAs<GeoJsonSource>(SOURCE_TRACK) != null) {
+                style = s
+                break
+            }
+            delay(100)
+            tries++
+        }
+        val readyStyle = style ?: return@LaunchedEffect
+        // Beri waktu kamera fit rute (dipasang lewat mapView.post) diterapkan
+        // dulu supaya intro Flyover tidak mulai dari posisi kosong.
+        delay(250)
         handledReplayKey = replayKey
-        runCatching { animateTrackReplay(map, style, track, motionEnabledForTrack, mapView.width, mapView.height, flyover) }
+        runCatching {
+            animateTrackReplay(map, readyStyle, track, motionEnabledForTrack, mapView.width, mapView.height, flyover)
+        }
     }
 
     // Rute yang diketuk di tab Peta (overlay Jelajah / Jalur Saya) juga tumbuh

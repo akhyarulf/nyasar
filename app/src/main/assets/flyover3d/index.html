@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<script>
+// Beberapa GPU Android (mis. Adreno 5xx di Android 10, issue MapLibre #8920)
+// memberi context WebGL2 tetapi selalu gagal mengompilasi shader
+// "#version 300 es". Akibatnya kanvas kosong tanpa error. Bila terdeteksi,
+// atau halaman dimuat ulang dengan penanda nyasar_gl1, paksa WebGL1.
+(function () {
+  'use strict';
+  var forceGL1 = false;
+  var shaderErr = '';
+  try {
+    forceGL1 = window.sessionStorage && sessionStorage.getItem('nyasar_gl1') === '1';
+  } catch (e) { /* abaikan */ }
+  if (!forceGL1) {
+    try {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl2');
+      if (gl) {
+        var vs = gl.createShader(gl.VERTEX_SHADER);
+        gl.shaderSource(vs, '#version 300 es\nin vec2 p; void main(){gl_Position=vec4(p,0.0,1.0);}');
+        gl.compileShader(vs);
+        var fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, '#version 300 es\nprecision highp float; out vec4 o; void main(){o=vec4(1.0);}');
+        gl.compileShader(fs);
+        if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+          forceGL1 = true;
+          shaderErr = String(gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || '').slice(0, 120);
+        }
+      }
+    } catch (e) {
+      forceGL1 = true;
+      shaderErr = String(e && e.message ? e.message : e).slice(0, 120);
+    }
+  }
+  window.__nyasarGL = { forceGL1: forceGL1, shaderErr: shaderErr };
+  if (forceGL1) {
+    try {
+      var orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type) {
+        if (type === 'webgl2') return null;
+        return orig.apply(this, arguments);
+      };
+    } catch (e) { /* abaikan */ }
+  }
+})();
+</script>
+<link rel="stylesheet" href="maplibre-gl.css">
+<script src="maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f1214; }
+  ::-webkit-scrollbar { display: none; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #hud {
+    position: absolute; top: 14px; left: 64px; right: 12px;
+    pointer-events: none; font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #ffffff;
+  }
+  #hud-title {
+    display: inline-block; max-width: 88%;
+    font-size: 15px; font-weight: 600; line-height: 20px;
+    padding: 6px 12px; border-radius: 12px;
+    background: rgba(18, 22, 24, 0.72);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #hud-stats {
+    margin-top: 8px; display: inline-flex; gap: 18px; align-items: flex-end;
+    padding: 8px 14px; border-radius: 14px;
+    background: rgba(18, 22, 24, 0.72);
+  }
+  .stat { display: flex; flex-direction: column; }
+  .stat .val { font-size: 20px; font-weight: 700; line-height: 24px; letter-spacing: 0.1px; }
+  .stat .lbl { font-size: 11px; font-weight: 500; line-height: 14px; opacity: 0.78; margin-top: 1px; }
+  #hud-attr {
+    margin-top: 6px; font-size: 10px; line-height: 13px; opacity: 0.85;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  #msg {
+    position: absolute; left: 24px; right: 24px; top: 50%;
+    transform: translateY(-50%);
+    padding: 18px 20px; border-radius: 16px;
+    background: rgba(18, 22, 24, 0.9); color: #ffffff;
+    font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px; line-height: 21px; text-align: center;
+    display: none; z-index: 10;
+  }
+  #block { position: absolute; inset: 0; display: none; z-index: 5; background: transparent; }
+  #diag {
+    position: absolute; left: 8px; right: 8px; bottom: 84px; z-index: 20;
+    max-height: 42%; overflow: auto; display: none;
+    padding: 10px 12px; border-radius: 12px;
+    background: rgba(18, 22, 24, 0.92); color: #ffffff;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10px; line-height: 14px; white-space: pre-wrap; word-break: break-all;
+  }
+  #diag .head {
+    font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px; font-weight: 600; line-height: 18px; margin-bottom: 6px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud" class="hidden">
+  <div id="hud-title"></div>
+  <div id="hud-stats">
+    <div class="stat">
+      <div class="val" id="stat-dist">0.00 km</div>
+      <div class="lbl" id="lbl-dist"></div>
+    </div>
+    <div class="stat hidden" id="stat-ele-wrap">
+      <div class="val" id="stat-ele">+0 m</div>
+      <div class="lbl" id="lbl-ele"></div>
+    </div>
+  </div>
+  <div id="hud-attr">© MapTiler © OpenStreetMap contributors · © Mapterhorn</div>
+</div>
+<div id="block"></div>
+<div id="msg"></div>
+<div id="diag"><div class="head">Peta tidak tampil. Kirim tangkapan layar ini:</div><div id="diag-body"></div></div>
+<script>
+(function () {
+  'use strict';
+
+  var TILT = 60;
+  var map = null;
+  var cfg = null;
+  var route = null;
+  var routeSrc = null;
+  var headSrc = null;
+
+  var st = {
+    ready: false,
+    playing: false,
+    exporting: false,
+    speed: 1,
+    duration: 6000,
+    playhead: 0,
+    lastTs: 0,
+    done: false,
+    outro: false,
+    outroTimer: null,
+    snap: true,
+    sm: null,
+    flyoverZoom: 15,
+    lead: 100,
+    ahead: 200,
+    idle: false,
+    satOK: false,
+    satErrors: 0,
+    satLoaded: 0,
+    demOK: false,
+    demLoaded: 0,
+    demErrors: 0,
+    renders: 0,
+    lastRenderAt: 0,
+    lost: false,
+    blank: false,
+    consoleErr: '',
+    bridgeCalls: []
+  };
+
+  // Simpan error console terakhir (mis. shader WebGL gagal dikompilasi di
+  // WebView tertentu) supaya ikut terbaca di diagnosa layar.
+  (function () {
+    if (!window.console || !window.console.error) return;
+    var orig = window.console.error;
+    window.console.error = function () {
+      try {
+        var a = [];
+        for (var i = 0; i < arguments.length; i++) a.push(String(arguments[i]));
+        st.consoleErr = a.join(' ').slice(0, 180);
+      } catch (e) { /* abaikan */ }
+      return orig.apply(window.console, arguments);
+    };
+  })();
+
+  function $(id) { return document.getElementById(id); }
+
+  function callAndroid(method, a, b) {
+    try {
+      if (window.Android && typeof window.Android[method] === 'function') {
+        st.bridgeCalls.push(method);
+        if (st.bridgeCalls.length > 8) st.bridgeCalls.shift();
+        if (b === undefined) window.Android[method](a);
+        else window.Android[method](a, b);
+      }
+    } catch (e) { /* bridge not ready */ }
+  }
+
+  function showMessage(text) {
+    var el = $('msg');
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // Log diagnosa: ikut terbaca di logcat (tag Flyover3D, lewat onConsoleMessage).
+  function jlog(msg) {
+    try { if (window.console && console.log) console.log('[nyasar] ' + msg); } catch (e) { /* abaikan */ }
+  }
+
+  // Kanvas harus punya ukuran nyata sebelum peta dibuat dan sebelum fitBounds.
+  // Di WebView, halaman bisa dimuat saat ukuran masih 0x0 sehingga fitBounds
+  // gagal ("Map cannot fit within canvas") dan kamera tidak pernah pas.
+  var MIN_CANVAS_W = 120;
+  var MIN_CANVAS_H = 160;
+
+  function containerSize() {
+    var el = document.getElementById('map');
+    return {
+      w: (el && el.clientWidth) || 0,
+      h: (el && el.clientHeight) || 0,
+      vw: window.innerWidth || 0,
+      vh: window.innerHeight || 0
+    };
+  }
+
+  function whenSized(cb) {
+    var tries = 0;
+    (function check() {
+      var s = containerSize();
+      if (s.w >= MIN_CANVAS_W && s.h >= MIN_CANVAS_H) {
+        jlog('size-ready ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh + ' tries=' + tries);
+        cb(s);
+        return;
+      }
+      if (tries >= 100) {
+        jlog('size-timeout ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh);
+        fail('Kanvas belum punya ukuran setelah 5 dtk. ' + diag());
+        return;
+      }
+      if (tries === 0 || tries % 20 === 0) {
+        jlog('wait-size ' + s.w + 'x' + s.h + ' vp=' + s.vw + 'x' + s.vh + ' tries=' + tries);
+      }
+      tries++;
+      setTimeout(check, 50);
+    })();
+  }
+
+  // Elevasi terrain (sudah dikali exaggeration) di satu titik, atau 0 bila
+  // DEM belum termuat. Dipakai untuk menaruh kamera di atas permukaan tanah.
+  function terrainElevation(lon, lat, zoom) {
+    try {
+      if (!map || !map.terrain || !map.terrain.getElevationForLngLatZoom) return 0;
+      var e = map.terrain.getElevationForLngLatZoom(new maplibregl.LngLat(lon, lat), zoom);
+      return (typeof e === 'number' && isFinite(e)) ? e : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  // MapLibre GL JS 4.7 punya bug pada mode terrain: jumpTo/easeTo memakai
+  // salinan transform dengan elevasi 0, sehingga di rute pegunungan kamera
+  // dianggap berada di bawah tanah lalu ditekan (pitch/zoom dikecilkan) dan
+  // layar jadi gelap. Setel elevasi di titik tujuan dulu sebelum jumpTo.
+  function flyCamera(lon, lat, zoom, bearing, pitch) {
+    var want = { center: [lon, lat], zoom: zoom, bearing: bearing, pitch: pitch };
+    try {
+      if (map.terrain && map.transform) {
+        map.transform.elevation = terrainElevation(lon, lat, zoom);
+      }
+    } catch (err) { /* abaikan */ }
+    map.jumpTo(want);
+    // Bila MapLibre masih menganggap kamera di dalam terrain (pitch ditekan),
+    // ambil elevasi di titik darat kamera (bukan titik tengah) lalu ulangi.
+    try {
+      if (map.terrain && map.transform && map.getPitch &&
+          Math.abs(map.getPitch() - pitch) > 0.5) {
+        var cp = map.transform.getCameraPosition ? map.transform.getCameraPosition() : null;
+        var ce = (cp && cp.lngLat) ? terrainElevation(cp.lngLat.lng, cp.lngLat.lat, zoom) : 0;
+        var te = terrainElevation(lon, lat, zoom);
+        map.transform.elevation = Math.max(te, ce) + 2;
+        map.jumpTo(want);
+      }
+    } catch (err2) { /* abaikan */ }
+  }
+
+  // Nama renderer WebGL untuk diagnosa (Android WebView kadang memblokir
+  // ekstensi debug ini; maka pakai RENDERER biasa).
+  function glInfo() {
+    try {
+      var gl = map && map.painter && map.painter.context && map.painter.context.gl;
+      if (!gl) return '?';
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      var r = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      var v = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+      return gl.getParameter(gl.VERSION) + '|' + v + '|' + r;
+    } catch (e) {
+      return 'ex';
+    }
+  }
+
+  // Periksa isi canvas: layar gelap polos (background #0f1214 atau hitam)
+  // berarti peta tidak benar-benar tergambar walau style sudah siap.
+  function canvasStats() {
+    try {
+      if (!map || !map.getCanvas) return null;
+      var c = map.getCanvas();
+      var t = document.createElement('canvas');
+      t.width = 32; t.height = 32;
+      var x = t.getContext('2d');
+      x.drawImage(c, 0, 0, 32, 32);
+      var d = x.getImageData(0, 0, 32, 32).data;
+      var n = 32 * 32, lit = 0, sum = 0, sum2 = 0;
+      for (var i = 0; i < n; i++) {
+        var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+        var lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        sum += lum; sum2 += lum * lum;
+        var nearBg = Math.abs(r - 15) <= 14 && Math.abs(g - 18) <= 14 && Math.abs(b - 20) <= 14;
+        if (!nearBg && Math.max(r, g, b) > 35) lit++;
+      }
+      var mean = sum / n;
+      return {
+        lit: lit / n,
+        mean: Math.round(mean),
+        std: Math.round(Math.sqrt(Math.max(0, sum2 / n - mean * mean)))
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showDiag(on) {
+    var el = $('diag');
+    if (!el) return;
+    if (on) {
+      $('diag-body').textContent = diag();
+      el.style.display = 'block';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  // Cek berkala setelah peta siap: bila canvas gelap polos, tampilkan panel
+  // diagnosa di layar supaya penyebabnya terbaca tanpa logcat.
+  var blankStreak = 0;
+  function healthCheck() {
+    if (!map) return;
+    var s = canvasStats();
+    var isBlank = !!s && s.lit < 0.02;
+    try {
+      var gl = map.painter && map.painter.context && map.painter.context.gl;
+      if (!s && gl && gl.isContextLost && gl.isContextLost()) isBlank = true;
+    } catch (e) { /* abaikan */ }
+    if (isBlank) {
+      blankStreak++;
+      jlog('blank streak=' + blankStreak + ' stats=' + (s ? ('lit' + s.lit.toFixed(2) + ',m' + s.mean + ',sd' + s.std) : 'null'));
+      // Coba segarkan ukuran canvas (mis. canvas terkunci 1x1 setelah
+      // context loss) sebelum menyimpulkan peta benar-benar kosong.
+      if (blankStreak === 1) {
+        try { map.resize(); map.triggerRepaint(); } catch (e) { /* abaikan */ }
+      }
+      // Masih kosong dan belum memakai WebGL1: muat ulang sekali dalam mode
+      // WebGL1. Bila tetap kosong, panel diagnosa yang tampil.
+      if (blankStreak === 2) {
+        var retry = false;
+        try {
+          var forced = window.__nyasarGL && window.__nyasarGL.forceGL1;
+          var reloads = parseInt(sessionStorage.getItem('nyasar_glReload') || '0', 10) || 0;
+          retry = !forced && reloads < 1;
+          if (retry) {
+            sessionStorage.setItem('nyasar_gl1', '1');
+            sessionStorage.setItem('nyasar_glReload', '1');
+          }
+        } catch (e) { /* abaikan */ }
+        if (retry) {
+          showMessage('Menyesuaikan mode grafis…');
+          setTimeout(function () { location.reload(); }, 300);
+          return;
+        }
+      }
+      if (blankStreak >= 2) {
+        st.blank = true;
+        showDiag(true);
+      }
+    } else {
+      blankStreak = 0;
+      st.blank = false;
+      if (!$('msg') || $('msg').style.display !== 'block') showDiag(false);
+    }
+    setTimeout(healthCheck, 2500);
+  }
+
+  var lastErr = '';
+
+  function fail(text) {
+    var msg = String(text || 'Error');
+    lastErr = msg;
+    showMessage(msg);
+    callAndroid('onError', msg);
+    if (window.console) console.log('nyasar flyover fail: ' + msg);
+  }
+
+  window.addEventListener('error', function (ev) {
+    if (ev && ev.message) fail('Script: ' + ev.message);
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (ev) {
+    var r = ev && ev.reason;
+    fail('Promise: ' + (r && r.message ? r.message : String(r)));
+  });
+
+  function webglOk() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Ringkasan keadaan untuk diagnosa di layar (dipakai watchdog Kotlin).
+  function diag() {
+    var s = [];
+    s.push('ml=' + (typeof maplibregl !== 'undefined' ? '1' : '0'));
+    s.push('gl=' + (webglOk() ? '1' : '0'));
+    s.push('bridge=' + (window.Android ? '1' : '0'));
+    s.push('ready=' + (st.ready ? '1' : '0'));
+    s.push('vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0));
+    try {
+      s.push('style=' + (map && map.getStyle() ? '1' : '0'));
+      s.push('loaded=' + (map ? map.loaded() : '?'));
+      if (map && map.getCanvas && map.getCanvas()) {
+        s.push('canvas=' + map.getCanvas().width + 'x' + map.getCanvas().height);
+      }
+    } catch (e) {
+      s.push('ex=' + (e && e.message ? e.message : e));
+    }
+    s.push('idle=' + (st.idle ? '1' : '0'));
+    s.push('satOK=' + (st.satOK ? '1' : '0'));
+    s.push('satLoaded=' + st.satLoaded);
+    s.push('satErr=' + st.satErrors);
+    s.push('demOK=' + (st.demOK ? '1' : '0'));
+    s.push('demLoaded=' + st.demLoaded);
+    s.push('demErr=' + st.demErrors);
+    s.push('renders=' + st.renders);
+    s.push('lost=' + (st.lost ? '1' : '0'));
+    s.push('gl=' + glInfo());
+    try {
+      var gl0 = map && map.painter && map.painter.context && map.painter.context.gl;
+      if (gl0) s.push('lostNow=' + (gl0.isContextLost() ? '1' : '0'));
+      var cv = map && map.getCanvas ? map.getCanvas() : null;
+      if (cv) s.push('css=' + cv.clientWidth + 'x' + cv.clientHeight + '@' + (window.devicePixelRatio || 1));
+      if (map) {
+        var c = map.getCenter();
+        s.push('cam=' + c.lng.toFixed(5) + ',' + c.lat.toFixed(5) +
+          ',z' + map.getZoom().toFixed(2) + ',p' + map.getPitch().toFixed(1) +
+          ',b' + map.getBearing().toFixed(0) + ',e' + Math.round(map.transform.elevation || 0) +
+          ',te' + Math.round(terrainElevation(c.lng, c.lat, map.getZoom())));
+      }
+      var cs = canvasStats();
+      if (cs) s.push('px=lit' + cs.lit.toFixed(2) + ',m' + cs.mean + ',sd' + cs.std);
+    } catch (e) {
+      s.push('ex2=' + (e && e.message ? e.message : e));
+    }
+    s.push('calls=' + (st.bridgeCalls.join(',') || '-'));
+    try {
+      var g = window.__nyasarGL || {};
+      s.push('gl1=' + (g.forceGL1 ? '1' : '0'));
+      if (g.shaderErr) s.push('glp=' + g.shaderErr);
+      s.push('ua=' + String(navigator.userAgent || '').slice(0, 110));
+    } catch (e) { /* abaikan */ }
+    if (lastErr) s.push('err=' + lastErr);
+    if (st.consoleErr) s.push('cerr=' + st.consoleErr);
+    return s.join(' ');
+  }
+
+  // Jarak (meter) equirectangular, sama dengan perhitungan di sisi Kotlin.
+  function distanceMeters(a, b) {
+    var dLat = (b.lat - a.lat) * Math.PI / 180;
+    var dLon = (b.lon - a.lon) * Math.PI / 180 * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+    return 6371000 * Math.sqrt(dLat * dLat + dLon * dLon);
+  }
+
+  function bearingBetween(a, b) {
+    var dLat = (b.lat - a.lat) * Math.PI / 180;
+    var dLon = (b.lon - a.lon) * Math.PI / 180 * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+    var deg = Math.atan2(dLon, dLat) * 180 / Math.PI;
+    return (deg + 360) % 360;
+  }
+
+  function ease(t) {
+    var x = clamp(t, 0, 1);
+    return clamp(x - 0.11141 * Math.sin(2 * Math.PI * x), 0, 1);
+  }
+
+  function prepareRoute(points) {
+    var pts = [];
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      pts.push({ lat: p[0], lon: p[1], ele: (p[2] === null || p[2] === undefined) ? null : p[2] });
+    }
+    var cum = [0];
+    for (var j = 1; j < pts.length; j++) {
+      cum.push(cum[j - 1] + distanceMeters(pts[j - 1], pts[j]));
+    }
+    var gain = [0];
+    var lastEle = null;
+    for (var k = 0; k < pts.length; k++) {
+      var ele = pts[k].ele;
+      if (ele !== null) {
+        if (lastEle !== null && ele > lastEle) gain[k] = gain[k - 1] + (ele - lastEle);
+        else if (k > 0) gain[k] = gain[k - 1];
+        lastEle = ele;
+      } else if (k > 0) {
+        gain[k] = gain[k - 1];
+      }
+    }
+    var hasEle = pts.some(function (q) { return q.ele !== null; });
+    return { pts: pts, cum: cum, gain: gain, total: cum[cum.length - 1], hasEle: hasEle };
+  }
+
+  function pointAt(dist) {
+    var pts = route.pts, cum = route.cum, n = pts.length;
+    if (n < 2) return { lat: pts[0].lat, lon: pts[0].lon, bearing: 0 };
+    if (dist <= 0) {
+      return { lat: pts[0].lat, lon: pts[0].lon, bearing: bearingBetween(pts[0], pts[1]) };
+    }
+    if (dist >= route.total) {
+      return { lat: pts[n - 1].lat, lon: pts[n - 1].lon, bearing: bearingBetween(pts[n - 2], pts[n - 1]) };
+    }
+    var lo = 0, hi = n - 1;
+    while (lo < hi - 1) {
+      var mid = (lo + hi) >> 1;
+      if (cum[mid] <= dist) lo = mid; else hi = mid;
+    }
+    var seg = Math.max(1e-12, cum[hi] - cum[lo]);
+    var f = clamp((dist - cum[lo]) / seg, 0, 1);
+    var a = pts[lo], b = pts[hi];
+    return {
+      lat: a.lat + (b.lat - a.lat) * f,
+      lon: a.lon + (b.lon - a.lon) * f,
+      bearing: bearingBetween(a, b)
+    };
+  }
+
+  function gainAt(dist) {
+    var n = route.cum.length;
+    if (n < 2 || dist <= 0) return 0;
+    if (dist >= route.total) return route.gain[n - 1];
+    var lo = 0, hi = n - 1;
+    while (lo < hi - 1) {
+      var mid = (lo + hi) >> 1;
+      if (route.cum[mid] <= dist) lo = mid; else hi = mid;
+    }
+    var seg = Math.max(1e-9, route.cum[hi] - route.cum[lo]);
+    var f = clamp((dist - route.cum[lo]) / seg, 0, 1);
+    return route.gain[lo] + (route.gain[hi] - route.gain[lo]) * f;
+  }
+
+  function writePartial(target) {
+    if (!routeSrc) return;
+    var pts = route.pts, cum = route.cum;
+    var line = [];
+    for (var i = 0; i < pts.length; i++) {
+      if (cum[i] <= target) {
+        line.push([pts[i].lon, pts[i].lat]);
+      } else {
+        var seg = Math.max(1e-12, cum[i] - cum[i - 1]);
+        var f = clamp((target - cum[i - 1]) / seg, 0, 1);
+        var lat = pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * f;
+        var lon = pts[i - 1].lon + (pts[i].lon - pts[i - 1].lon) * f;
+        line.push([lon, lat]);
+        break;
+      }
+    }
+    var data = line.length >= 2
+      ? { type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: {} }
+      : { type: 'FeatureCollection', features: [] };
+    routeSrc.setData(data);
+    var head = pointAt(target);
+    if (headSrc) {
+      headSrc.setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [head.lon, head.lat] }, properties: {} });
+    }
+  }
+
+  function updateHud(dist) {
+    $('stat-dist').textContent = (dist / 1000).toFixed(2) + ' km';
+    if (route.hasEle) {
+      $('stat-ele').textContent = '+' + Math.round(gainAt(dist)) + ' m';
+    }
+  }
+
+  // Padding dan ukuran dihitung dari ukuran kanvas yang sebenarnya, lalu
+  // dijaga supaya area peta yang tersisa selalu cukup (minimal 50% tinggi dan
+  // 40 px lebar). Mengembalikan true bila fitBounds dijalankan.
+  function fitOverview(duration) {
+    if (!map || !route) return false;
+    var el = map.getContainer();
+    var w = (el && el.clientWidth) || 0;
+    var h = (el && el.clientHeight) || 0;
+    if (w < MIN_CANVAS_W || h < MIN_CANVAS_H) {
+      jlog('fit-skip size=' + w + 'x' + h);
+      return false;
+    }
+    try { map.resize(); } catch (e) { /* abaikan */ }
+    var pts = route.pts;
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i].lat < minLat) minLat = pts[i].lat;
+      if (pts[i].lat > maxLat) maxLat = pts[i].lat;
+      if (pts[i].lon < minLon) minLon = pts[i].lon;
+      if (pts[i].lon > maxLon) maxLon = pts[i].lon;
+    }
+    var bounds = [[minLon, minLat], [maxLon, maxLat]];
+    var top = Math.min(150, Math.round(h * 0.14));
+    var bottom = Math.min(230, Math.round(h * 0.22));
+    var side = Math.min(36, Math.round(w * 0.06));
+    // Batas keras: padding tidak boleh menghabiskan kanvas.
+    top = Math.min(top, Math.floor(h * 0.2));
+    bottom = Math.min(bottom, Math.floor(h * 0.3));
+    side = Math.min(side, Math.floor(w * 0.25));
+    if (w - 2 * side < 40) side = Math.max(0, Math.floor((w - 40) / 2));
+    if (h - top - bottom < 40) { top = 0; bottom = 0; }
+    jlog('fit size=' + w + 'x' + h + ' dpr=' + (window.devicePixelRatio || 1) +
+      ' pad=' + top + ',' + bottom + ',' + side +
+      ' bounds=' + minLon.toFixed(5) + ',' + minLat.toFixed(5) + ';' +
+      maxLon.toFixed(5) + ',' + maxLat.toFixed(5));
+    var d = duration || 0;
+    try {
+      map.fitBounds(bounds, {
+        padding: { top: top, bottom: bottom, left: side, right: side },
+        pitch: 0,
+        bearing: 0,
+        duration: d
+      });
+    } catch (err) {
+      jlog('fit-throw ' + (err && err.message ? err.message : err));
+      return false;
+    }
+    setTimeout(function () {
+      try {
+        var c = map.getCenter();
+        var cv = map.getCanvas();
+        jlog('fit-done z' + map.getZoom().toFixed(2) + ' c=' + c.lng.toFixed(5) + ',' + c.lat.toFixed(5) +
+          ' canvas=' + cv.width + 'x' + cv.height + ' css=' + cv.clientWidth + 'x' + cv.clientHeight);
+      } catch (e) { /* abaikan */ }
+    }, d + 50);
+    return true;
+  }
+
+  // Coba ulang fitOverview beberapa kali bila kanvas belum siap.
+  function fitOverviewRetry(duration, triesLeft) {
+    if (fitOverview(duration)) return;
+    if (triesLeft === undefined) triesLeft = 10;
+    if (triesLeft <= 0) {
+      jlog('fit-give-up');
+      return;
+    }
+    setTimeout(function () { fitOverviewRetry(duration, triesLeft - 1); }, 200);
+  }
+
+  function resetPlayback() {
+    if (st.outroTimer) { clearTimeout(st.outroTimer); st.outroTimer = null; }
+    st.playhead = 0;
+    st.done = false;
+    st.outro = false;
+    st.lastTs = 0;
+    st.snap = true;
+    var start = pointAt(0);
+    st.sm = { lat: start.lat, lon: start.lon, bearing: start.bearing };
+    writePartial(0);
+    updateHud(0);
+    flyCamera(start.lon, start.lat, st.flyoverZoom, start.bearing, TILT);
+  }
+
+  function notifyState() {
+    callAndroid('onState', !!st.playing, !!st.done);
+  }
+
+  function startOutro() {
+    st.playing = false;
+    if (st.outro) return;
+    st.outro = true;
+    notifyState();
+    fitOverviewRetry(1600);
+    st.outroTimer = setTimeout(function () {
+      st.outroTimer = null;
+      st.done = true;
+      writePartial(route.total);
+      updateHud(route.total);
+      notifyState();
+      if (st.exporting) {
+        st.exporting = false;
+        callAndroid('onExportDone');
+      } else {
+        callAndroid('onFinished');
+      }
+    }, 1800);
+  }
+
+  function frame(ts) {
+    window.requestAnimationFrame(frame);
+    if (!st.ready || !map) return;
+    if (!st.playing) return;
+    if (!st.lastTs) st.lastTs = ts;
+    var dt = Math.min(0.1, Math.max(0, (ts - st.lastTs) / 1000));
+    st.lastTs = ts;
+    st.playhead += dt * 1000 * st.speed;
+    if (st.playhead >= st.duration) {
+      st.playhead = st.duration;
+      writePartial(route.total);
+      updateHud(route.total);
+      startOutro();
+      return;
+    }
+    var p = ease(st.playhead / st.duration);
+    var target = route.total * p;
+    writePartial(target);
+    updateHud(target);
+
+    var head = pointAt(target);
+    var aheadDist = Math.min(route.total, target + st.lead);
+    var ahead = pointAt(aheadDist);
+    var rawBearing = (aheadDist - target > st.lead * 0.15)
+      ? bearingBetween(head, ahead)
+      : head.bearing;
+    var focus = pointAt(Math.min(route.total, target + st.ahead));
+    var sm = st.sm;
+    if (st.snap || !sm) {
+      st.snap = false;
+      sm = { lat: focus.lat, lon: focus.lon, bearing: rawBearing };
+      st.sm = sm;
+    } else {
+      var kb = 1 - Math.exp(-dt / 0.35);
+      var delta = ((rawBearing - sm.bearing + 540) % 360) - 180;
+      sm.bearing = (sm.bearing + delta * kb + 360) % 360;
+      var kt = 1 - Math.exp(-dt / 0.24);
+      sm.lat += (focus.lat - sm.lat) * kt;
+      sm.lon += (focus.lon - sm.lon) * kt;
+    }
+    flyCamera(sm.lon, sm.lat, st.flyoverZoom, sm.bearing, TILT);
+  }
+
+  function computeCameraParams() {
+    var km = route.total / 1000;
+    st.duration = clamp(4000 + 2200 * km, 6000, 45000);
+    st.flyoverZoom = clamp(16.2 - 0.16 * km, 12.8, 15.6);
+    var startLat = route.pts[0].lat;
+    var mpp = 78271.51696 * Math.cos(startLat * Math.PI / 180) / Math.pow(2, st.flyoverZoom);
+    var h = window.innerHeight || 1920;
+    st.lead = clamp(mpp * h * 0.08, 50, 1200);
+    st.ahead = clamp(mpp * h * 0.15 / Math.sin(TILT * Math.PI / 180), 40, 2500);
+  }
+
+  function startMap() {
+    // Tunggu kanvas punya ukuran dulu; peta dibuat setelah itu.
+    whenSized(function () { createMap(); });
+  }
+
+  function createMap() {
+    var pts = route.pts;
+    var accent = cfg.accent || '#FF6B2C';
+    jlog('map-create size=' + containerSize().w + 'x' + containerSize().h +
+      ' vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0) +
+      ' dpr=' + (window.devicePixelRatio || 1) + ' pts=' + pts.length +
+      ' dur=' + st.duration + ' zoom=' + st.flyoverZoom.toFixed(2));
+    var style = {
+      version: 8,
+      sources: {
+        satellite: {
+          type: 'raster',
+          tiles: ['https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(cfg.maptilerKey || '')],
+          tileSize: 256,
+          minzoom: 0,
+          maxzoom: 18,
+          attribution: '© MapTiler © OpenStreetMap contributors'
+        },
+        mapterhorn: {
+          type: 'raster-dem',
+          tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
+          encoding: 'terrarium',
+          tileSize: 512,
+          minzoom: 0,
+          // Mapterhorn menyediakan tile global sampai z12 (z13+ hanya di
+          // beberapa wilayah). MapLibre memperbesar tile z12 untuk zoom dekat.
+          maxzoom: 12,
+          attribution: '© Mapterhorn'
+        },
+        route: {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            geometry: {
+              type: 'LineString',
+              coordinates: pts.map(function (p) { return [p.lon, p.lat]; })
+            },
+            properties: {}
+          }
+        },
+        endpoints: {
+          type: 'geojson',
+          data: {
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', geometry: { type: 'Point', coordinates: [pts[0].lon, pts[0].lat] }, properties: { kind: 'start' } },
+              { type: 'Feature', geometry: { type: 'Point', coordinates: [pts[pts.length - 1].lon, pts[pts.length - 1].lat] }, properties: { kind: 'finish' } }
+            ]
+          }
+        },
+        head: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } }
+      },
+      layers: [
+        { id: 'satellite', type: 'raster', source: 'satellite' },
+        {
+          id: 'route-casing', type: 'line', source: 'route',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#FFFFFF', 'line-width': 8, 'line-opacity': 0.88 }
+        },
+        {
+          id: 'route-line', type: 'line', source: 'route',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': accent, 'line-width': 5 }
+        },
+        {
+          id: 'endpoints', type: 'circle', source: 'endpoints',
+          paint: {
+            'circle-radius': 7,
+            'circle-color': ['match', ['get', 'kind'], 'start', '#22C55E', '#FFFFFF'],
+            'circle-stroke-color': '#FFFFFF',
+            'circle-stroke-width': 2
+          }
+        },
+        {
+          id: 'head', type: 'circle', source: 'head',
+          paint: {
+            'circle-radius': 7,
+            'circle-color': '#FFFFFF',
+            'circle-stroke-color': accent,
+            'circle-stroke-width': 3
+          }
+        }
+      ],
+      terrain: { source: 'mapterhorn', exaggeration: 1.35 }
+    };
+
+    map = new maplibregl.Map({
+      container: 'map',
+      style: style,
+      center: [pts[0].lon, pts[0].lat],
+      zoom: st.flyoverZoom,
+      pitch: 0,
+      bearing: 0,
+      attributionControl: false,
+      // Antialias dimatikan: beberapa GPU Android WebView gagal membuat
+      // framebuffer multisample sehingga canvas peta kosong. preserveDrawingBuffer
+      // dipakai untuk memeriksa apakah canvas benar-benar tergambar.
+      antialias: false,
+      preserveDrawingBuffer: true,
+      fadeDuration: 0
+    });
+    var onStyleReady = function () {
+      if (st.ready) return;
+      routeSrc = map.getSource('route');
+      headSrc = map.getSource('head');
+      st.ready = true;
+      jlog('style-ready size=' + containerSize().w + 'x' + containerSize().h);
+      fitOverviewRetry(0);
+      callAndroid('onReady');
+      setTimeout(healthCheck, 2500);
+    };
+    map.on('style.load', onStyleReady);
+    map.on('load', onStyleReady);
+    map.on('idle', function () { st.idle = true; });
+    map.on('render', function () { st.renders++; st.lastRenderAt = Date.now(); });
+    var cv0 = map.getCanvas();
+    if (cv0 && cv0.addEventListener) {
+      cv0.addEventListener('webglcontextlost', function () { st.lost = true; }, false);
+      cv0.addEventListener('webglcontextrestored', function () { st.lost = false; }, false);
+    }
+    map.on('data', function (e) {
+      if (e && e.sourceId === 'satellite' && e.tile) {
+        if (e.tile.state === 'loaded') { st.satOK = true; st.satLoaded++; }
+      }
+      if (e && e.sourceId === 'mapterhorn' && e.tile) {
+        if (e.tile.state === 'loaded') { st.demOK = true; st.demLoaded++; }
+      }
+    });
+    map.on('error', function (e) {
+      var msg = e && e.error ? e.error.message : String(e);
+      lastErr = msg;
+      if (e && e.sourceId === 'satellite') st.satErrors++;
+      if (e && e.sourceId === 'mapterhorn') st.demErrors++;
+      // Error non-tile (mis. shader/peta gagal digambar) langsung tampilkan.
+      if (!e || !e.sourceId) {
+        fail(msg);
+      }
+      if (window.console) console.log('maplibre error', msg);
+      jlog('map-error src=' + (e && e.sourceId ? e.sourceId : '-') + ' msg=' + msg);
+      callAndroid('onLog', msg);
+      // Kunci MapTiler salah/dibatasi atau jaringan memblokir tile: tampilkan
+      // sebabnya, jangan biarkan layar hitam tanpa penjelasan.
+      if (e && e.sourceId === 'satellite' && st.satErrors >= 3 && !st.satOK) {
+        fail((cfg && cfg.labels && cfg.labels.tiles) || ('Tile satelit gagal dimuat: ' + msg));
+      }
+    });
+    // Jaga-jaga bila ukuran WebView berubah setelah halaman dimuat.
+    var onResize = function () {
+      if (!map) return;
+      try { map.resize(); } catch (e) { /* abaikan */ }
+      jlog('resize size=' + containerSize().w + 'x' + containerSize().h);
+      // Sebelum pemutaran mulai, pasang lagi kamera overview ke ukuran baru.
+      if (st.ready && !st.playing && st.playhead === 0 && !st.done) fitOverviewRetry(0);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(onResize, 300);
+    });
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(onResize).observe(document.getElementById('map')); } catch (e) { /* abaikan */ }
+    }
+    setTimeout(function () { if (map) map.resize(); }, 300);
+    setTimeout(function () {
+      if (st.ready) return;
+      fail('Peta belum siap setelah 10 dtk. ' + diag());
+    }, 10000);
+  }
+
+  window.NyasarFlyover = {
+    diag: function () {
+      try {
+        return diag();
+      } catch (e) {
+        return 'diag-error ' + (e && e.message ? e.message : e);
+      }
+    },
+    init: function (payloadJson) {
+      try {
+        cfg = JSON.parse(payloadJson);
+        if (!$('lbl-dist')) return;
+        $('lbl-dist').textContent = (cfg.labels && cfg.labels.distance) || 'Jarak';
+        $('lbl-ele').textContent = (cfg.labels && cfg.labels.elevation) || 'Elevasi';
+        $('hud-title').textContent = cfg.title || '';
+        $('hud').classList.remove('hidden');
+        if (!cfg.maptilerKey) {
+          showMessage((cfg.labels && cfg.labels.noKey) || 'MapTiler key is not set.');
+          callAndroid('onState', false, false);
+          return;
+        }
+        if (!cfg.points || cfg.points.length < 2) {
+          showMessage((cfg.labels && cfg.labels.noTrack) || 'No track points.');
+          callAndroid('onState', false, false);
+          return;
+        }
+        if (typeof maplibregl === 'undefined') {
+          fail('MapLibre tidak termuat (maplibre-gl.js gagal dimuat).');
+          callAndroid('onState', false, false);
+          return;
+        }
+        if (!webglOk()) {
+          fail('WebGL tidak tersedia di WebView ini.');
+          callAndroid('onState', false, false);
+          return;
+        }
+        route = prepareRoute(cfg.points);
+        computeCameraParams();
+        jlog('init pts=' + cfg.points.length + ' total=' + Math.round(route.total) +
+          ' vp=' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0) +
+          ' el=' + containerSize().w + 'x' + containerSize().h +
+          ' dpr=' + (window.devicePixelRatio || 1) + ' ua=' + String(navigator.userAgent || '').slice(0, 80));
+        if (route.hasEle) $('stat-ele-wrap').classList.remove('hidden');
+        map = null;
+        startMap();
+        window.requestAnimationFrame(frame);
+      } catch (err) {
+        fail('Init: ' + (err && err.message ? err.message : err));
+        callAndroid('onState', false, false);
+      }
+    },
+    play: function () {
+      if (!st.ready) return;
+      if (st.done || st.outro) resetPlayback();
+      st.playing = true;
+      st.lastTs = 0;
+      notifyState();
+    },
+    pause: function () {
+      if (!st.ready) return;
+      st.playing = false;
+      notifyState();
+    },
+    toggle: function () {
+      if (!st.ready) return;
+      if (st.playing) this.pause(); else this.play();
+    },
+    setSpeed: function (v) {
+      st.speed = Number(v) || 1;
+    },
+    startExport: function () {
+      if (!st.ready) return;
+      st.exporting = true;
+      st.speed = 1;
+      $('block').style.display = 'block';
+      if (map) {
+        map.dragPan.disable();
+        map.scrollZoom.disable();
+        map.boxZoom.disable();
+        map.dragRotate.disable();
+        map.keyboard.disable();
+        map.doubleClickZoom.disable();
+        map.touchZoomRotate.disable();
+      }
+      resetPlayback();
+      setTimeout(function () {
+        if (!st.exporting) return;
+        st.playing = true;
+        st.lastTs = 0;
+        notifyState();
+      }, 500);
+    },
+    cancelExport: function () {
+      st.exporting = false;
+      st.playing = false;
+      $('block').style.display = 'none';
+      if (st.outroTimer) { clearTimeout(st.outroTimer); st.outroTimer = null; }
+      st.outro = false;
+      st.done = false;
+      notifyState();
+    }
+  };
+})();
+</script>
+</body>
+</html>

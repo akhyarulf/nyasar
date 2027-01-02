@@ -628,7 +628,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=15"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=16"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
@@ -777,7 +777,7 @@ private fun buildPayload(
     return JSONObject().apply {
         put("title", title?.trim().orEmpty())
         put("maptilerKey", BuildConfig.MAPTILER_API_KEY)
-        put("accent", "#FF6B2C")
+        put("accent", "#FC4C02")
         put("metricKind", metricKind ?: JSONObject.NULL)
         put("speedUnit", speedUnit)
         put("points", points)

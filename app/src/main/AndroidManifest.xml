@@ -9,9 +9,6 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- Ekspor Flyover 3D (MP4): rekam layar lewat MediaProjection. Android 14+
-         mewajibkan foreground service bertipe mediaProjection + izin ini. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Getaran peringatan menyimpang (2026-11): manifest-group only, tidak
          ada dialog runtime. Dipakai RecordingService, bukan UI, supaya bunyi
@@ -108,12 +105,6 @@
         <service
             android:name=".recording.RecordingService"
             android:foregroundServiceType="location"
-            android:exported="false" />
-
-        <!-- Ekspor Flyover 3D ke MP4 (MediaProjection + MediaRecorder). -->
-        <service
-            android:name=".ui.flyover3d.FlyoverExportService"
-            android:foregroundServiceType="mediaProjection"
             android:exported="false" />
 
         <!-- Bangunkan kembali rekaman yang terputus oleh reboot: Android

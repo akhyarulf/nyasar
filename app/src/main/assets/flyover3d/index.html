@@ -190,13 +190,12 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function callAndroid(method, a, b) {
+  function callAndroid(method) {
     try {
       if (window.Android && typeof window.Android[method] === 'function') {
         st.bridgeCalls.push(method);
         if (st.bridgeCalls.length > 8) st.bridgeCalls.shift();
-        if (b === undefined) window.Android[method](a);
-        else window.Android[method](a, b);
+        window.Android[method].apply(window.Android, Array.prototype.slice.call(arguments, 1));
       }
     } catch (e) { /* bridge not ready */ }
   }
@@ -205,6 +204,11 @@
     var el = $('msg');
     el.textContent = text;
     el.style.display = 'block';
+  }
+
+  function hideMessage() {
+    var el = $('msg');
+    if (el) el.style.display = 'none';
   }
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -731,8 +735,9 @@
   var TILE_CACHE_ZOOM_LEVELS = 8;
   var TILE_SIZE_SAT = 256;
   var TILE_SIZE_DEM = 512;
-  function waitForTiles(cb) {
+  function waitForTiles(cb, timeoutMs) {
     if (!map || tilesReady()) { cb(true); return; }
+    var limit = timeoutMs || TILE_WAIT_MS;
     var done = false;
     var timer = null;
     var started = Date.now();
@@ -750,7 +755,7 @@
     map.on('idle', onIdle);
     // Paksa render supaya event idle tetap muncul walau kamera tidak berubah.
     try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
-    timer = setTimeout(function () { finish(false, 'batas ' + TILE_WAIT_MS + ' ms'); }, TILE_WAIT_MS);
+    timer = setTimeout(function () { finish(false, 'batas ' + limit + ' ms'); }, limit);
   }
 
   function resetPlayback() {
@@ -788,13 +793,262 @@
       writePartial(route.total);
       updateHud(route.total);
       notifyState();
-      if (st.exporting) {
-        st.exporting = false;
-        callAndroid('onExportDone');
-      } else {
-        callAndroid('onFinished');
-      }
+      callAndroid('onFinished');
     }, 1800);
+  }
+
+  // Hitung garis rute, HUD, dan kamera untuk satu waktu putar (ms). Dipakai
+  // oleh frame() saat play dan oleh ekspor frame-demi-frame (dt tetap).
+  function applyCameraAt(playhead, dt) {
+    var p = ease(clamp(playhead / st.duration, 0, 1));
+    var target = route.total * p;
+    writePartial(target);
+    updateHud(target);
+
+    var head = pointAt(target);
+    var aheadDist = Math.min(route.total, target + st.lead);
+    var ahead = pointAt(aheadDist);
+    var rawBearing = (aheadDist - target > st.lead * 0.15)
+      ? bearingBetween(head, ahead)
+      : head.bearing;
+    var focus = pointAt(Math.min(route.total, target + st.ahead));
+    var sm = st.sm;
+    if (st.snap || !sm) {
+      st.snap = false;
+      sm = { lat: focus.lat, lon: focus.lon, bearing: rawBearing };
+      st.sm = sm;
+    } else {
+      var kb = 1 - Math.exp(-dt / 0.35);
+      var delta = ((rawBearing - sm.bearing + 540) % 360) - 180;
+      sm.bearing = (sm.bearing + delta * kb + 360) % 360;
+      var kt = 1 - Math.exp(-dt / 0.24);
+      sm.lat += (focus.lat - sm.lat) * kt;
+      sm.lon += (focus.lon - sm.lon) * kt;
+    }
+    flyCamera(sm.lon, sm.lat, st.flyoverZoom, sm.bearing, TILT);
+  }
+
+  // Muat semua tile di sepanjang rute sebelum play/ekspor. Kamera melompat
+  // per langkah waktu, menunggu tile tiap langkah diunduh, lalu kembali ke
+  // titik awal. Dengan begitu saat play tidak ada frame hitam karena tile
+  // sudah ada di cache.
+  var PRELOAD_STEP_MS = 700;
+  var PRELOAD_MAX_STEPS = 36;
+  var PRELOAD_STEP_TIMEOUT_MS = 3500;
+  var PRELOAD_MAX_MS = 30000;
+  var preloadToken = 0;
+  function preloadRoute(cb) {
+    if (!map || !route) { cb(false); return; }
+    var my = ++preloadToken;
+    var started = Date.now();
+    var steps = Math.max(1, Math.min(PRELOAD_MAX_STEPS, Math.ceil(st.duration / PRELOAD_STEP_MS)));
+    var stepMs = st.duration / steps;
+    var i = 0;
+    var done = false;
+    var finish = function (ok, why) {
+      if (done) return;
+      done = true;
+      jlog('preload ' + (ok ? 'siap' : 'batal') + ' (' + why + ') langkah=' + i + '/' + steps + ' ' + (Date.now() - started) + ' ms');
+      if (ok) resetPlayback();
+      cb(ok);
+    };
+    var next = function () {
+      if (done) return;
+      if (my !== preloadToken) { finish(false, 'dibatalkan'); return; }
+      if (i >= steps || Date.now() - started >= PRELOAD_MAX_MS) { finish(true, 'selesai'); return; }
+      var t = Math.min(st.duration, i * stepMs);
+      st.snap = true;
+      try {
+        applyCameraAt(t, 0.016);
+      } catch (e) {
+        finish(false, 'error');
+        return;
+      }
+      try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
+      showMessage('Memuat peta 3D… ' + Math.round(i / steps * 100) + '%');
+      i++;
+      window.requestAnimationFrame(function () {
+        if (done) return;
+        if (my !== preloadToken) { finish(false, 'dibatalkan'); return; }
+        waitForTiles(function () {
+          next();
+        }, PRELOAD_STEP_TIMEOUT_MS);
+      });
+    };
+    jlog('preload mulai langkah=' + steps + ' tiap=' + Math.round(stepMs) + ' ms');
+    next();
+  }
+
+  // ---- Ekspor MP4 tanpa rekam layar: frame demi frame ----
+  // Kamera + rute ditentukan dari waktu putar (30 fps tetap), tile ditunggu
+  // siap, lalu kanvas peta + HUD digambar ke kanvas ekspor (720p) dan dikirim
+  // sebagai JPEG base64 ke Kotlin (Android.onExportFrame). Kotlin meng-encode
+  // H.264/MP4. Waktu tiap frame diatur encoder, jadi hasil tidak tergantung
+  // kecepatan HP menggambar.
+  var EXPORT_FPS = 30;
+  var EXPORT_HOLD_MS = 1200;
+  var EXPORT_LONG_EDGE = 1280;
+  var EXPORT_SHORT_EDGE = 720;
+
+  function exportSize() {
+    var vw = window.innerWidth || 1080, vh = window.innerHeight || 1920;
+    var w, h;
+    if (vh >= vw) { w = EXPORT_SHORT_EDGE; h = Math.round(w * vh / vw); }
+    else { h = EXPORT_SHORT_EDGE; w = Math.round(h * vw / vh); }
+    var long = Math.max(w, h);
+    if (long > EXPORT_LONG_EDGE) {
+      var k = EXPORT_LONG_EDGE / long;
+      w = Math.round(w * k);
+      h = Math.round(h * k);
+    }
+    return { w: Math.max(2, w - (w % 2)), h: Math.max(2, h - (h % 2)) };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // HUD DOM (judul, jarak, elevasi, atribusi) tidak ikut di kanvas WebGL,
+  // jadi digambar ulang di kanvas ekspor dengan posisi dan gaya yang sama.
+  function drawExportHud(ctx, ew, eh, dist) {
+    var vw = window.innerWidth || ew;
+    var s = ew / vw;
+    var labels = (cfg && cfg.labels) || {};
+    var x = 64 * s;
+    var y = 14 * s;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    var title = (cfg && cfg.title) || '';
+    if (title) {
+      ctx.font = '600 ' + (15 * s) + 'px Roboto, sans-serif';
+      var maxW = Math.max(40 * s, Math.min(ew - x - 12 * s, 360 * s));
+      var tw = Math.min(ctx.measureText(title).width, maxW);
+      roundRectPath(ctx, x, y, tw + 24 * s, 32 * s, 12 * s);
+      ctx.fillStyle = 'rgba(18,22,24,0.72)';
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 12 * s, y, maxW, 32 * s);
+      ctx.clip();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(title, x + 12 * s, y + 7 * s);
+      ctx.restore();
+      y += 40 * s;
+    }
+    var statY = y;
+    var distText = (dist / 1000).toFixed(2) + ' km';
+    var eleText = '+' + Math.round(gainAt(dist)) + ' m';
+    var big = '700 ' + (20 * s) + 'px Roboto, sans-serif';
+    var small = '500 ' + (11 * s) + 'px Roboto, sans-serif';
+    ctx.font = big;
+    var w1 = ctx.measureText(distText).width;
+    var w2 = 0;
+    if (route.hasEle) {
+      ctx.font = big;
+      w2 = ctx.measureText(eleText).width;
+    }
+    var innerPad = 14 * s;
+    var boxW = innerPad * 2 + w1 + (route.hasEle ? (18 * s + w2) : 0);
+    var boxH = 52 * s;
+    roundRectPath(ctx, x, statY, boxW, boxH, 14 * s);
+    ctx.fillStyle = 'rgba(18,22,24,0.72)';
+    ctx.fill();
+    ctx.font = big;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(distText, x + innerPad, statY + 8 * s);
+    ctx.font = small;
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.fillText(labels.distance || 'Jarak', x + innerPad, statY + 32 * s);
+    if (route.hasEle) {
+      var x2 = x + innerPad + w1 + 18 * s;
+      ctx.font = big;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(eleText, x2, statY + 8 * s);
+      ctx.font = small;
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillText(labels.elevation || 'Elevasi', x2, statY + 32 * s);
+    }
+    ctx.font = '500 ' + (10 * s) + 'px Roboto, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText('© MapTiler © OpenStreetMap contributors · © Mapterhorn', x, statY + boxH + 6 * s);
+  }
+
+  function exportFail(msg) {
+    st.exporting = false;
+    $('block').style.display = 'none';
+    jlog('export gagal: ' + msg);
+    callAndroid('onExportError', String(msg));
+  }
+
+  function startExportFrames() {
+    var size = exportSize();
+    var totalMs = st.duration;
+    var animFrames = Math.ceil(totalMs / 1000 * EXPORT_FPS) + 1;
+    var holdFrames = Math.round(EXPORT_HOLD_MS / 1000 * EXPORT_FPS);
+    var totalFrames = animFrames + holdFrames;
+    var canvas = document.createElement('canvas');
+    canvas.width = size.w;
+    canvas.height = size.h;
+    var ctx = canvas.getContext('2d');
+    var idx = 0;
+    resetPlayback();
+    jlog('export-frames mulai ' + size.w + 'x' + size.h + ' fps=' + EXPORT_FPS +
+      ' frame=' + totalFrames + ' dur=' + Math.round(totalMs) + ' ms');
+    callAndroid('onExportStart', size.w, size.h, EXPORT_FPS);
+
+    var capture = function (t) {
+      var dist = route.total * ease(clamp(t / st.duration, 0, 1));
+      ctx.drawImage(map.getCanvas(), 0, 0, size.w, size.h);
+      drawExportHud(ctx, size.w, size.h, dist);
+      var url = canvas.toDataURL('image/jpeg', 0.85);
+      callAndroid('onExportFrame', url);
+    };
+
+    var step = function () {
+      if (!st.exporting) { exportFail('cancelled'); return; }
+      if (idx >= totalFrames) {
+        jlog('export-frames selesai frame=' + idx);
+        callAndroid('onExportEnd');
+        return;
+      }
+      var t = Math.min(totalMs, idx / EXPORT_FPS * 1000);
+      st.playhead = t;
+      applyCameraAt(t, 1 / EXPORT_FPS);
+      if (idx >= animFrames) {
+        // Tahan di akhir rute: garis penuh dan HUD penuh.
+        writePartial(route.total);
+        updateHud(route.total);
+      }
+      try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
+      window.requestAnimationFrame(function () {
+        if (!st.exporting) { exportFail('cancelled'); return; }
+        waitForTiles(function () {
+          // Dua frame lagi supaya kanvas benar-benar selesai menggambar.
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function () {
+              if (!st.exporting) { exportFail('cancelled'); return; }
+              try {
+                capture(t);
+              } catch (err) {
+                exportFail(err && err.message ? err.message : err);
+                return;
+              }
+              idx++;
+              if (idx % 15 === 0) callAndroid('onExportProgress', idx, totalFrames);
+              setTimeout(step, 0);
+            });
+          });
+        }, 6000);
+      });
+    };
+    step();
   }
 
   function frame(ts) {
@@ -849,32 +1103,7 @@
       startOutro();
       return;
     }
-    var p = ease(st.playhead / st.duration);
-    var target = route.total * p;
-    writePartial(target);
-    updateHud(target);
-
-    var head = pointAt(target);
-    var aheadDist = Math.min(route.total, target + st.lead);
-    var ahead = pointAt(aheadDist);
-    var rawBearing = (aheadDist - target > st.lead * 0.15)
-      ? bearingBetween(head, ahead)
-      : head.bearing;
-    var focus = pointAt(Math.min(route.total, target + st.ahead));
-    var sm = st.sm;
-    if (st.snap || !sm) {
-      st.snap = false;
-      sm = { lat: focus.lat, lon: focus.lon, bearing: rawBearing };
-      st.sm = sm;
-    } else {
-      var kb = 1 - Math.exp(-dt / 0.35);
-      var delta = ((rawBearing - sm.bearing + 540) % 360) - 180;
-      sm.bearing = (sm.bearing + delta * kb + 360) % 360;
-      var kt = 1 - Math.exp(-dt / 0.24);
-      sm.lat += (focus.lat - sm.lat) * kt;
-      sm.lon += (focus.lon - sm.lon) * kt;
-    }
-    flyCamera(sm.lon, sm.lat, st.flyoverZoom, sm.bearing, TILT);
+    applyCameraAt(st.playhead, dt);
   }
 
   function computeCameraParams() {
@@ -1126,25 +1355,37 @@
       }
     },
     play: function () {
-      if (!st.ready) return;
+      if (!st.ready || st.exporting) return;
       if (st.done || st.outro || st.playhead === 0) resetPlayback();
       st.wantPlay = true;
       if (st.waitingTiles) return;
       st.waitingTiles = true;
-      jlog('play-wait tiles');
-      // Tahan pemutaran sampai tile satelit dan DEM selesai diunduh.
-      waitForTiles(function () {
-        st.waitingTiles = false;
-        if (!st.wantPlay) { notifyState(); return; }
-        st.playing = true;
-        st.lastTs = 0;
-        notifyState();
+      jlog('play-preload mulai');
+      // Muat semua tile sepanjang rute dulu, baru putar.
+      preloadRoute(function () {
+        if (!st.wantPlay) {
+          st.waitingTiles = false;
+          hideMessage();
+          resetPlayback();
+          notifyState();
+          return;
+        }
+        hideMessage();
+        waitForTiles(function () {
+          st.waitingTiles = false;
+          if (!st.wantPlay) { notifyState(); return; }
+          st.playing = true;
+          st.lastTs = 0;
+          notifyState();
+        }, 4000);
       });
     },
     pause: function () {
       if (!st.ready) return;
       st.wantPlay = false;
       st.playing = false;
+      preloadToken++;
+      hideMessage();
       st.slow = false;
       st.slowSince = 0;
       st.notReadySince = 0;
@@ -1159,8 +1400,10 @@
       st.speed = Number(v) || 1;
     },
     startExport: function () {
-      if (!st.ready) return;
+      if (!st.ready || st.exporting) return;
       st.exporting = true;
+      st.wantPlay = false;
+      st.playing = false;
       st.speed = 1;
       $('block').style.display = 'block';
       if (map) {
@@ -1172,24 +1415,27 @@
         map.doubleClickZoom.disable();
         map.touchZoomRotate.disable();
       }
-      st.wantPlay = true;
       resetPlayback();
-      jlog('export-wait tiles');
-      // Tunggu tile dulu supaya rekaman tidak diawali frame hitam.
-      waitForTiles(function () {
+      jlog('export-preload mulai');
+      showMessage('Memuat peta 3D… 0%');
+      // Muat tile sepanjang rute dulu supaya tidak ada frame hitam.
+      preloadRoute(function (ok) {
+        hideMessage();
         if (!st.exporting) return;
-        // Beri jeda singkat agar kamera dan tile sempat tampil sebelum rekam.
-        setTimeout(function () {
-          if (!st.exporting) return;
-          st.playing = true;
-          st.lastTs = 0;
-          notifyState();
-        }, 400);
+        if (!ok) {
+          st.exporting = false;
+          $('block').style.display = 'none';
+          callAndroid('onExportError', 'preload_gagal');
+          return;
+        }
+        startExportFrames();
       });
     },
     cancelExport: function () {
       st.exporting = false;
       st.playing = false;
+      preloadToken++;
+      hideMessage();
       $('block').style.display = 'none';
       if (st.outroTimer) { clearTimeout(st.outroTimer); st.outroTimer = null; }
       st.outro = false;

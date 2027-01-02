@@ -1,13 +1,10 @@
 package com.nyasar.app.ui.flyover3d
 
 import android.app.Activity
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color as AndroidColor
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -21,8 +18,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +63,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -88,8 +82,8 @@ import kotlin.math.ceil
 /**
  * Flyover 3D: peta satelit MapTiler dengan terrain Mapterhorn di dalam WebView
  * (MapLibre GL JS, aset lokal `assets/flyover3d/`), garis rute oranye tumbuh
- * mengikuti kamera miring 60°, plus tombol ekspor MP4 (rekam layar lewat
- * [FlyoverExportService]).
+ * mengikuti kamera miring 60°, plus tombol ekspor MP4 (render frame demi
+ * frame lewat [FlyoverMp4Encoder], tanpa izin rekam layar).
  *
  * Dipakai dari [com.nyasar.app.ui.components.FlyoverOverlay] sehingga tersedia
  * di Route Preview, Route publik, dan Activity Detail.
@@ -109,8 +103,27 @@ fun Flyover3DScreen(
     var playing by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(1f) }
     var exporting by remember { mutableStateOf(false) }
-    val exportingHolder = remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf(0) }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    val encoderRef = remember { arrayOfNulls<FlyoverMp4Encoder>(1) }
+    val exportOutRef = remember { arrayOfNulls<File>(1) }
+    val exportTimeoutRef = remember { arrayOfNulls<Runnable>(1) }
+
+    val finishExport: (Boolean, File?) -> Unit = { ok, file ->
+        exportTimeoutRef[0]?.let { mainHandler.removeCallbacks(it) }
+        exportTimeoutRef[0] = null
+        encoderRef[0] = null
+        exporting = false
+        if (ok && file != null) {
+            resultFile = file
+        } else {
+            Toast.makeText(
+                context,
+                context.getString(R.string.flyover_3d_record_error),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     // Layar penuh imersif + layar tetap menyala selama Flyover 3D terbuka.
     val view = LocalView.current
@@ -124,68 +137,14 @@ fun Flyover3DScreen(
         onDispose {
             controller?.show(WindowInsetsCompat.Type.systemBars())
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (exportingHolder.value) {
-                FlyoverExportService.stop(context)
-                exportingHolder.value = false
-            }
+            encoderRef[0]?.abort()
+            encoderRef[0] = null
         }
-    }
-
-    // Terima hasil rekaman dari service.
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context?, intent: Intent?) {
-                when (intent?.action) {
-                    FlyoverExportService.ACTION_DONE -> {
-                        exporting = false
-                        exportingHolder.value = false
-                        val path = intent.getStringExtra(FlyoverExportService.EXTRA_PATH)
-                        if (path != null) resultFile = File(path)
-                    }
-                    FlyoverExportService.ACTION_ERROR -> {
-                        exporting = false
-                        exportingHolder.value = false
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.flyover_3d_record_error),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            }
-        }
-        val filter = IntentFilter().apply {
-            addAction(FlyoverExportService.ACTION_DONE)
-            addAction(FlyoverExportService.ACTION_ERROR)
-        }
-        ContextCompat.registerReceiver(
-            context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
 
     val webView = remember(context) { WebView(context) }
     val webViewRef = remember { arrayOfNulls<WebView>(1) }
     webViewRef[0] = webView
-
-    // Izin rekam layar sistem (MediaProjection).
-    val captureLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val data = result.data
-        if (result.resultCode == Activity.RESULT_OK && data != null) {
-            val out = FlyoverExportService.newOutputFile(context)
-            exporting = true
-            exportingHolder.value = true
-            FlyoverExportService.start(context, result.resultCode, data, out.absolutePath)
-            // Beri waktu MediaRecorder mulai sebelum animasi diputar.
-            mainHandler.postDelayed({
-                webViewRef[0]?.evaluateJavascript(
-                    "window.NyasarFlyover && window.NyasarFlyover.startExport()", null
-                )
-            }, 400)
-        }
-    }
 
     LaunchedEffect(webView, track) {
         errorMsg = null
@@ -238,9 +197,50 @@ fun Flyover3DScreen(
             readyCb = { mainHandler.post { ready = true; errorMsg = null } },
             errorCb = { msg -> mainHandler.post { errorMsg = msg } },
             stateCb = { isPlaying, _ -> mainHandler.post { playing = isPlaying } },
-            exportDoneCb = {
+            exportStartCb = { w, h, fps ->
                 mainHandler.post {
-                    if (exportingHolder.value) FlyoverExportService.stop(context)
+                    if (!exporting || encoderRef[0] != null) return@post
+                    val out = exportOutRef[0]
+                    if (out == null) {
+                        exporting = false
+                        return@post
+                    }
+                    lateinit var enc: FlyoverMp4Encoder
+                    enc = FlyoverMp4Encoder(
+                        width = w,
+                        height = h,
+                        fps = fps,
+                        outFile = out,
+                        onDone = { file ->
+                            mainHandler.post {
+                                if (encoderRef[0] === enc) finishExport(true, file)
+                            }
+                        },
+                        onError = { msg ->
+                            Log.w("Flyover3D", "encoder gagal: $msg")
+                            mainHandler.post {
+                                if (encoderRef[0] === enc) finishExport(false, null)
+                            }
+                        }
+                    )
+                    encoderRef[0] = enc
+                    enc.start()
+                }
+            },
+            exportFrameCb = { dataUrl ->
+                encoderRef[0]?.queueDataUrl(dataUrl)
+            },
+            exportEndCb = { encoderRef[0]?.finish() },
+            exportErrorCb = { msg ->
+                Log.w("Flyover3D", "export js error: $msg")
+                encoderRef[0]?.abort()
+                mainHandler.post { finishExport(false, null) }
+            },
+            exportProgressCb = { done, total ->
+                if (total > 0) {
+                    mainHandler.post {
+                        exportProgress = (done * 100 / total).coerceIn(0, 100)
+                    }
                 }
             }
         )
@@ -442,10 +442,21 @@ fun Flyover3DScreen(
                                 Toast.LENGTH_LONG
                             ).show()
                         } else {
-                            val mgr = context.getSystemService(MediaProjectionManager::class.java)
-                            if (mgr != null) {
-                                captureLauncher.launch(mgr.createScreenCaptureIntent())
+                            val out = newOutputFile(context)
+                            exportOutRef[0] = out
+                            exportProgress = 0
+                            exporting = true
+                            val timeout = Runnable {
+                                Log.w("Flyover3D", "ekspor timeout")
+                                encoderRef[0]?.abort()
+                                finishExport(false, null)
                             }
+                            exportTimeoutRef[0] = timeout
+                            mainHandler.postDelayed(timeout, 480_000L)
+                            webView.evaluateJavascript(
+                                "window.NyasarFlyover && window.NyasarFlyover.startExport()",
+                                null
+                            )
                         }
                     }) {
                         Icon(
@@ -456,6 +467,36 @@ fun Flyover3DScreen(
                         androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
                         Text(stringResource(R.string.flyover_3d_export))
                     }
+                }
+            }
+        }
+
+        if (exporting) {
+            Surface(
+                shape = RoundedCornerShape(NyasarRadius.card),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                tonalElevation = NyasarElevation.mapControlTonal,
+                shadowElevation = NyasarElevation.mapControlShadow,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    CircularProgressIndicator(
+                        color = RecordAccent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.flyover_3d_export_progress, exportProgress),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
@@ -486,7 +527,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=12"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=13"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {
@@ -521,7 +562,11 @@ internal class Flyover3DBridge(
     private val readyCb: () -> Unit,
     private val errorCb: (String) -> Unit,
     private val stateCb: (Boolean, Boolean) -> Unit,
-    private val exportDoneCb: () -> Unit
+    private val exportStartCb: (Int, Int, Int) -> Unit,
+    private val exportFrameCb: (String) -> Unit,
+    private val exportEndCb: () -> Unit,
+    private val exportErrorCb: (String) -> Unit,
+    private val exportProgressCb: (Int, Int) -> Unit
 ) {
     @JavascriptInterface
     fun onReady() {
@@ -550,9 +595,38 @@ internal class Flyover3DBridge(
     }
 
     @JavascriptInterface
-    fun onExportDone() {
-        exportDoneCb()
+    fun onExportStart(width: Int, height: Int, fps: Int) {
+        Log.i("Flyover3D", "js onExportStart ${width}x$height fps=$fps")
+        exportStartCb(width, height, fps)
     }
+
+    @JavascriptInterface
+    fun onExportFrame(dataUrl: String?) {
+        exportFrameCb(dataUrl.orEmpty())
+    }
+
+    @JavascriptInterface
+    fun onExportEnd() {
+        Log.i("Flyover3D", "js onExportEnd")
+        exportEndCb()
+    }
+
+    @JavascriptInterface
+    fun onExportProgress(done: Int, total: Int) {
+        exportProgressCb(done, total)
+    }
+
+    @JavascriptInterface
+    fun onExportError(message: String?) {
+        Log.w("Flyover3D", "js onExportError: " + message.orEmpty())
+        exportErrorCb(message.orEmpty())
+    }
+}
+
+/** Nama file MP4 baru di `cacheDir/exports`. */
+private fun newOutputFile(context: Context): File {
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    return File(dir, "flyover_${System.currentTimeMillis()}.mp4")
 }
 
 private fun buildPayload(context: Context, track: List<TrackPoint>, title: String?): String {

@@ -114,15 +114,19 @@ fun Flyover3DScreen(
         exportTimeoutRef[0] = null
         encoderRef[0] = null
         exporting = false
+        exportProgress = 0
         if (ok && file != null) {
             resultFile = file
         } else {
+            // Jangan tinggalkan file setengah jadi di cache.
+            exportOutRef[0]?.let { runCatching { it.delete() } }
             Toast.makeText(
                 context,
                 context.getString(R.string.flyover_3d_record_error),
                 Toast.LENGTH_LONG
             ).show()
         }
+        exportOutRef[0] = null
     }
 
     // Layar penuh imersif + layar tetap menyala selama Flyover 3D terbuka.
@@ -145,6 +149,33 @@ fun Flyover3DScreen(
     val webView = remember(context) { WebView(context) }
     val webViewRef = remember { arrayOfNulls<WebView>(1) }
     webViewRef[0] = webView
+
+    // Tombol Batal saat ekspor: hentikan encoder tanpa callback error, hentikan
+    // JS, lalu hapus file setengah jadi.
+    val cancelExport: () -> Unit = {
+        if (exporting) {
+            Log.i("Flyover3D", "ekspor dibatalkan user")
+            exportTimeoutRef[0]?.let { mainHandler.removeCallbacks(it) }
+            exportTimeoutRef[0] = null
+            val enc = encoderRef[0]
+            encoderRef[0] = null
+            enc?.abort()
+            runCatching {
+                webView.evaluateJavascript(
+                    "window.NyasarFlyover && window.NyasarFlyover.cancelExport()", null
+                )
+            }
+            exportOutRef[0]?.let { runCatching { it.delete() } }
+            exportOutRef[0] = null
+            exporting = false
+            exportProgress = 0
+            Toast.makeText(
+                context,
+                context.getString(R.string.flyover_3d_export_cancelled),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     LaunchedEffect(webView, track) {
         errorMsg = null
@@ -233,8 +264,13 @@ fun Flyover3DScreen(
             exportEndCb = { encoderRef[0]?.finish() },
             exportErrorCb = { msg ->
                 Log.w("Flyover3D", "export js error: $msg")
-                encoderRef[0]?.abort()
-                mainHandler.post { finishExport(false, null) }
+                val enc = encoderRef[0]
+                if (enc != null) {
+                    enc.abort()
+                    mainHandler.post {
+                        if (encoderRef[0] === enc) finishExport(false, null)
+                    }
+                }
             },
             exportProgressCb = { done, total ->
                 if (total > 0) {
@@ -481,11 +517,12 @@ fun Flyover3DScreen(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .fillMaxWidth()
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
                 ) {
                     CircularProgressIndicator(
                         color = RecordAccent,
@@ -497,6 +534,13 @@ fun Flyover3DScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = cancelExport) {
+                        Text(
+                            text = stringResource(R.string.flyover_3d_export_cancel),
+                            color = RecordAccent
+                        )
+                    }
                 }
             }
         }
@@ -527,7 +571,7 @@ fun Flyover3DScreen(
 }
 
 private const val FLYOVER_HOST = "appassets.androidplatform.net"
-private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=13"
+private const val FLYOVER_URL = "https://$FLYOVER_HOST/assets/flyover3d/index.html?v=14"
 
 /** Sajikan file di `assets/flyover3d/` untuk URL https://appassets.androidplatform.net/assets/... */
 private fun serveFlyoverAsset(context: Context, uri: Uri?): WebResourceResponse? {

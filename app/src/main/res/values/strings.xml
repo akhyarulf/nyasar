@@ -1012,6 +1012,8 @@
     <string name="flyover_3d_saved_body">File %1$s tersimpan. Tekan Bagikan untuk menyimpannya ke Galeri, Files, atau aplikasi lain.</string>
     <string name="flyover_3d_record_error">Gagal membuat video. Coba lagi.</string>
     <string name="flyover_3d_export_progress">Membuat video… %1$d%%</string>
+    <string name="flyover_3d_export_cancel">Batal</string>
+    <string name="flyover_3d_export_cancelled">Ekspor dibatalkan</string>
     <string name="flyover_3d_no_key">Kunci MapTiler belum diatur. Isi MAPTILER_API_KEY di local.properties lalu build ulang.</string>
     <string name="flyover_3d_no_track">Rute ini belum punya cukup titik untuk Flyover 3D.</string>
     <string name="flyover_3d_timeout">Peta belum siap. Periksa koneksi internet dan kunci MapTiler, lalu coba lagi.</string>

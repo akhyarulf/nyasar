@@ -886,6 +886,7 @@
   // H.264/MP4. Waktu tiap frame diatur encoder, jadi hasil tidak tergantung
   // kecepatan HP menggambar.
   var EXPORT_FPS = 30;
+  var exportGen = 0;
   var EXPORT_HOLD_MS = 1200;
   var EXPORT_LONG_EDGE = 1280;
   var EXPORT_SHORT_EDGE = 720;
@@ -988,6 +989,7 @@
   }
 
   function startExportFrames() {
+    var gen = ++exportGen;
     var size = exportSize();
     var totalMs = st.duration;
     var animFrames = Math.ceil(totalMs / 1000 * EXPORT_FPS) + 1;
@@ -1012,7 +1014,8 @@
     };
 
     var step = function () {
-      if (!st.exporting) { exportFail('cancelled'); return; }
+      // Dibatalkan (tombol Batal): berhenti diam-diam, Kotlin sudah memberi tahu.
+      if (!st.exporting || gen !== exportGen) return;
       if (idx >= totalFrames) {
         jlog('export-frames selesai frame=' + idx);
         callAndroid('onExportEnd');
@@ -1028,12 +1031,12 @@
       }
       try { map.triggerRepaint(); } catch (e) { /* abaikan */ }
       window.requestAnimationFrame(function () {
-        if (!st.exporting) { exportFail('cancelled'); return; }
+        if (!st.exporting || gen !== exportGen) return;
         waitForTiles(function () {
           // Dua frame lagi supaya kanvas benar-benar selesai menggambar.
           window.requestAnimationFrame(function () {
             window.requestAnimationFrame(function () {
-              if (!st.exporting) { exportFail('cancelled'); return; }
+              if (!st.exporting || gen !== exportGen) return;
               try {
                 capture(t);
               } catch (err) {
@@ -1432,6 +1435,8 @@
       });
     },
     cancelExport: function () {
+      jlog('export dibatalkan');
+      exportGen++;
       st.exporting = false;
       st.playing = false;
       preloadToken++;

@@ -67,7 +67,7 @@ fun FlyoverOverlay(
     speedUnit: String = "kmh"
 ) {
     if (!controller.active) return
-    // Flyover 3D (satelit MapTiler + terrain Mapterhorn + ekspor MP4) dibuka
+    // Flyover 3D (peta satelit MapTiler + kamera miring + ekspor MP4) dibuka
     // dari tombol di bilah kontrol, menutupi peta 2D sampai ditutup.
     var show3D by remember { mutableStateOf(false) }
     if (show3D) {
@@ -109,7 +109,7 @@ fun FlyoverOverlay(
 }
 
 @Composable
-private fun FlyoverStatsCard(
+internal fun FlyoverStatsCard(
     track: List<TrackPoint>,
     progress: Float,
     title: String?,

@@ -1246,14 +1246,21 @@ fun NyasarMapView(
     // Tombol putar di peta preview: naikkan replayKey untuk Flyover — garis
     // rute tumbuh dari titik mulai ke finis sambil kamera terbang miring 3D
     // mengikuti ujung garis.
-    LaunchedEffect(replayKey) {
-        if (replayKey == 0 || track.size < 2) return@LaunchedEffect
+    // Kunci juga pada [styleGeneration]: bila permintaan datang sebelum gaya
+    // peta benar-benar termuat (mis. layar Flyover 3D yang langsung memutar),
+    // efek ini mencoba lagi begitu gaya + sumber garis siap.
+    var handledReplayKey by remember { mutableStateOf(0) }
+    LaunchedEffect(replayKey, styleGeneration) {
+        if (replayKey == 0 || replayKey == handledReplayKey || track.size < 2) return@LaunchedEffect
         val map = suspendCancellableCoroutine<MapLibreMap> { cont ->
             mapView.getMapAsync { m -> if (cont.isActive) cont.resume(m) }
         }
         val style = suspendCancellableCoroutine<org.maplibre.android.maps.Style?> { cont ->
             map.getStyle { s -> if (cont.isActive) cont.resume(s) }
         } ?: return@LaunchedEffect
+        // Sumber garis belum dipasang: tunggu pemanggilan ulang berikutnya.
+        if (style.getSourceAs<GeoJsonSource>(SOURCE_TRACK) == null) return@LaunchedEffect
+        handledReplayKey = replayKey
         runCatching { animateTrackReplay(map, style, track, motionEnabledForTrack, mapView.width, mapView.height, flyover) }
     }
 
